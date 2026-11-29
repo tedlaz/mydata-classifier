@@ -2027,12 +2027,12 @@ def document(mark):
     return render_template(
         "document.html",
         inv=inv,
-        pay_amount=db.get_setting("pay_amount", "1") == "1",
         is_income=is_income,
         can_cancel=cancel_allowed(),
         status=row["status"],
         local_action=row.get("local_action") or "classify",
         vat_cash=bool(row.get("vat_cash")),
+        art46_supplier=row.get("counterparty_vat") in db.art46_vats(cid),
         source=row.get("source") or "rest",
         classification_mark=row.get("classification_mark"),
         type_desc=INVOICE_TYPE_NAMES.get(inv.invoice_type or ""),
@@ -2285,8 +2285,12 @@ def _local_xml(row: dict) -> str:
 @app.route("/document/<mark>/vat_cash", methods=["POST"])
 def document_vat_cash(mark):
     """Τιμολόγιο προμηθευτή άρθρου 46 (39β): ο ΦΠΑ του δεν μπαίνει στο Φ2 — μπαίνει με κάθε πληρωμή (2_95)."""
-    on = request.form.get("on") == "1"
-    db.set_document_vat_cash(_active_company_id(), mark, on)
+    on, cid = request.form.get("on") == "1", _active_company_id()
+    row = db.get_document(cid, mark) if cid else None
+    if on and (not row or row.get("counterparty_vat") not in db.art46_vats(cid)):
+        flash("Ο προμηθευτής δεν είναι στο άρθρο 46: ενεργοποίησέ το πρώτα στη σελίδα του προμηθευτή.", "error")
+        return redirect(url_for("document", mark=mark))
+    db.set_document_vat_cash(cid, mark, on)
     flash("✔ Άρθρο 46 (39β): ο ΦΠΑ του παραστατικού δεν μπαίνει στη δήλωση ΦΠΑ — μπαίνει με κάθε πληρωμή "
           "(Φόρμα καταχώρησης → «Πληρωμή προμηθευτή άρθρου 46»)." if on
           else "✔ Κανονικό καθεστώς ΦΠΑ: ο ΦΠΑ του παραστατικού μπαίνει στη δήλωση ΦΠΑ.", "ok")
@@ -6739,7 +6743,6 @@ def parameters():
         combinations_version=db.get_setting("combos_version"),
         stock_reports=[(k, title, desc, stock_in(k)) for k, title, _, desc in STOCK_REPORTS],
         auto_classify=db.get_setting("auto_classify") == "1",
-        pay_amount=db.get_setting("pay_amount", "1") == "1",
         sync_mode=db.get_setting("sync_mode") or "mark",
         strip_from_year=_strip_from_year(), this_year=datetime.now(ATHENS).year,
         per_page=per_page(), per_page_range=PER_PAGE_RANGE,
@@ -6921,7 +6924,6 @@ def parameters_tax():
 @app.route("/parameters/automation", methods=["POST"])
 def parameters_automation():
     db.set_setting("auto_classify", "1" if request.form.get("auto_classify") else "0")
-    db.set_setting("pay_amount", "1" if request.form.get("pay_amount") else "0")
     db.set_setting("sync_mode", "dates" if request.form.get("sync_mode") == "dates" else "mark")
     y, this_year = request.form.get("strip_from_year", "").strip(), datetime.now(ATHENS).year
     if y:
@@ -7515,12 +7517,14 @@ def supplier_rules(vat):
             return redirect(url_for("supplier_rules", vat=vat, back=back))
         flash("⚠ " + " · ".join(errors) + ".", "error")  # η φόρμα ξαναγεμίζει με ό,τι στάλθηκε
         post_mode, review = request.form.get("post_mode") == "1", request.form.get("review") == "1"
+        art46 = vat in db.art46_vats(cid)
     else:
         rows = []
         for k, p in db.load_all_rule_patterns(cid, vat).items():
             itype, vc, ex = _split_rule_key(k)
             rows.append(dict(p, itype=itype, vat_category=vc + (f":{ex}" if ex else "")))
         post_mode, review = db.get_rule_post_mode(cid, vat), vat in db.review_vats(cid)
+        art46 = vat in db.art46_vats(cid)
     # Η βασική πρώτη (υποχρεωτική)· μετά «όλοι οι τύποι» και ανά τύπο, κατά κατηγορία ΦΠΑ.
     base = next((r for r in rows if not r["itype"] and r["vat_category"] == db.DEFAULT_RULE), None) \
         or {"itype": "", "vat_category": db.DEFAULT_RULE, "category": "", "type": "", "vat_type": "VAT_361"}
@@ -7542,6 +7546,7 @@ def supplier_rules(vat):
         back=back,
         post_mode=post_mode,
         review=review,
+        art46=art46,
         default_rule=db.DEFAULT_RULE,
         vat_rates=VAT_CATEGORY_RATES,
         categories=EXPENSE_CATEGORIES,
@@ -7558,6 +7563,15 @@ def supplier_rules(vat):
         new_types=[t for t in types if saved and _new_type(SimpleNamespace(issuer_vat=vat, invoice_type=t), known)],
         known_types=sorted(known.get(vat, ())),
     ), (400 if errors else 200)
+
+
+@app.route("/suppliers/<vat>/art46", methods=["POST"])
+def supplier_art46(vat):
+    """Άρθρο 46 (39β) στον προμηθευτή: ανεξάρτητο από τις προτάσεις χαρακτηρισμού (δεν τις ελέγχει)."""
+    on = request.form.get("art46") == "1"
+    db.set_art46_vat(_active_company_id(), vat, on)
+    flash(f"✔ Άρθρο 46 {'ενεργό' if on else 'ανενεργό'} για τον {vat}.", "ok")
+    return redirect(url_for("supplier_rules", vat=vat, back=request.form.get("back") or None))
 
 
 @app.route("/suppliers/<vat>/rules/approve-type", methods=["POST"])

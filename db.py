@@ -1201,6 +1201,20 @@ def set_review_vat(company_id: int | None, vat: str | None, on: bool) -> None:
     set_setting(f"review_vats_{company_id}", json.dumps(sorted(vats)))
 
 
+def art46_vats(company_id: int | None) -> set[str]:
+    """ΑΦΜ προμηθευτών της εταιρείας στο άρθρο 46 (39β): μόνο στα τιμολόγιά τους εμφανίζεται η επιλογή
+    «ΦΠΑ με την πληρωμή» (documents.vat_cash)."""
+    return set(json.loads(get_setting(f"art46_vats_{company_id}") or "[]")) if company_id else set()
+
+
+def set_art46_vat(company_id: int | None, vat: str | None, on: bool) -> None:
+    if not company_id or not vat:
+        return
+    vats = art46_vats(company_id)
+    vats = vats | {vat} if on else vats - {vat}
+    set_setting(f"art46_vats_{company_id}", json.dumps(sorted(vats)))
+
+
 def approved_rule_types(company_id: int | None) -> dict[str, set]:
     """{vat: {τύποι}}: τύποι παραστατικών που ο χρήστης ενέκρινε να χαρακτηρίζονται αυτόματα με τις
     γενικές προτάσεις του συναλλασσόμενου, χωρίς να τους έχει χαρακτηρίσει ποτέ (βλ. app._known_types)."""

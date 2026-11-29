@@ -258,10 +258,16 @@ with db.get_conn() as conn:
 f2 = lambda: vat_return.compute([], db.period_documents(cid, "expense", "2026-09-01", "2026-09-30"))["codes"]  # noqa: E731
 assert (f2()["361"], f2()["381"]) == (1500, 360), f2()
 checked = lambda: re.search(r'name="on" value="(\d)" checked', c.get("/document/400000000000951").get_data(as_text=True))[1]  # noqa: E731
+# Η επιλογή εμφανίζεται μόνο αν ο προμηθευτής είναι στο άρθρο 46 (σελίδα προμηθευτή).
+assert 'name="on"' not in c.get("/document/400000000000951").get_data(as_text=True)
+c.post("/document/400000000000951/vat_cash", data={"on": "1"})
+assert db.get_document(cid, "400000000000951")["vat_cash"] == 0
+assert c.post("/suppliers/094019245/art46", data={"art46": "1"}).status_code == 302  # χωρίς έλεγχο προτάσεων
+assert "094019245" in db.art46_vats(cid)
 assert checked() == "0"  # «Τον μήνα του τιμολογίου»
 r = c.post("/document/400000000000951/vat_cash", data={"on": "1"})
 assert r.status_code == 302 and db.get_document(cid, "400000000000951")["vat_cash"] == 1
-assert checked() == "1" and "🕒 Άρθρο 46 (39β)</span>" in c.get("/document/400000000000951").get_data(as_text=True)
+assert checked() == "1"
 assert (f2()["361"], f2()["381"]) == (500, 120), f2()  # μόνο η πληρωμή
 # Συμφωνία Φ2: το τιμολόγιο σε «Άρθρο 46» (αξία + ΦΠΑ που εκκρεμεί), η πληρωμή σε δική της γραμμή 2.95 → 361/381.
 m = vat_return.reconcile([], db.period_documents(cid, "expense", "2026-09-01", "2026-09-30"))["expense"]

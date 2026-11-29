@@ -146,7 +146,7 @@
 .dc-ptots td{padding:2px 0;border-bottom:1px solid var(--line-soft)}
 .dc-ptots td.num{text-align:right;font-family:var(--font-data);font-weight:700;padding-left:24px}
 .dc-ptots tr.g td{border-top:2px solid var(--ink);border-bottom:0;font-weight:800;font-size:1rem;padding-top:4px}
-.dc-ptots tr.pm td{color:var(--muted);font-size:.8rem}
+.dc-ptots tr.pm td{color:var(--muted);font-size:.8rem;font-weight:400}
 </style>
 
 <div class="dc" data-doc>
@@ -187,7 +187,7 @@
     </section>
   {%- endmacro %}
   {% set vatcash_form %}
-    {% if not is_income %}
+    {% if not is_income and (art46_supplier or vat_cash) %}
     {# Τιμολόγιο προμηθευτή στο ειδικό καθεστώς ΦΠΑ κατά την είσπραξη: ο ΦΠΑ εκπίπτει με κάθε πληρωμή, όχι εδώ. #}
     <form method="post" action="{{ url_for('document_vat_cash', mark=inv.mark) }}" class="dc-vatcash">
       <span class="dc-vatcash-l" title="Πότε εκπίπτει ο ΦΠΑ αυτού του τιμολογίου στη δήλωση ΦΠΑ">ΦΠΑ</span>
@@ -219,8 +219,7 @@
     </div>
     <dl class="pp-info">
       <div><dt>Ημερομηνία</dt><dd>{{ '/'.join(inv.issue_date.split('-')[::-1]) if inv.issue_date else '—' }}</dd></div>
-      {% if payments %}<div><dt>Πληρωμή</dt><dd>{{ payments|map(attribute='method')|join(', ') }}</dd></div>{% endif %}
-      <div><dt>MARK</dt><dd>{{ inv.mark }}</dd></div>
+      <div><dt>MARK</dt><dd>{% if inv.mark and inv.mark.isdigit() %}<a class="pill mono" style="text-decoration:none" href="{{ url_for('mark_lookup', m=inv.mark, back=request.full_path) }}" title="Ανάλυση MARK: όλες οι υποβολές και τα συσχετιζόμενα">{{ inv.mark }} 🔎</a>{% else %}{{ inv.mark }}{% endif %}</dd></div>
       {% if uid %}<div><dt>UID</dt><dd>{{ uid }}</dd></div>{% endif %}
       {% if xml_header.currency and xml_header.currency.split(' · ')[0] != 'EUR' %}<div><dt>Νόμισμα</dt><dd>{{ xml_header.currency.split(' · ')[0] }}</dd></div>{% endif %}
     </dl>
@@ -267,7 +266,6 @@
       {% if status == 'confirmed' %}<span class="pill" title="Πηγή χαρακτηρισμού">{{ 'Manually (τοπικά)' if source == 'manual' else 'rest (myDATA)' }}</span>{% endif %}
     </h2>
     <div class="btn-row dc-lines-acts">
-    {% if inv.mark and inv.mark.isdigit() %}<a class="btn btn-ghost" href="{{ url_for('mark_lookup', m=inv.mark, back=request.full_path) }}">🔎 Ανάλυση MARK</a>{% endif %}
     {% if local_action != 'create' and not is_income and active_company.allow_classify %}
     <a class="btn" href="{{ url_for('classify', mark=inv.mark, back=back) }}">✏️ {{ 'Αλλαγή χαρακτηρισμού' if line_cls or doc_cls else 'Χαρακτηρισμός' }}</a>
     {% endif %}
@@ -345,7 +343,7 @@
     <tr><td>{{ label }}</td><td class="num">{{ money(inv.extra_totals[col]) }} €</td></tr>
     {% endfor %}
     <tr class="g"><td>Σύνολο</td><td class="num">{{ money(inv.total_gross) }} €</td></tr>
-    {% for p in payments or [] %}<tr class="pm"><td>💳 {{ p.method }}</td><td class="num">{{ money(p.amount|float) ~ ' €' if pay_amount and p.amount else '' }}</td></tr>{% endfor %}
+    {% for p in payments or [] %}<tr class="pm"><td>💳 {{ p.method }}</td><td class="num">{% set amt = p.amount or (inv.total_gross if payments|length == 1) %}{{ money(amt|float) ~ ' €' if amt }}</td></tr>{% endfor %}
   </table>
   </section>
   {% if vatcash_form|trim or copy_btn|trim %}

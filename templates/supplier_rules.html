@@ -145,9 +145,31 @@
   </div>
 </header>
 
-<form method="post" id="rules-form" data-limits="{{ limits|tojson|forceescape }}">
+<form method="post" id="art46-form" action="{{ url_for('supplier_art46', vat=vat) }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <noscript><button type="submit" class="btn btn-ghost btn-sm">Αποθήκευση άρθρου 46</button></noscript>
+</form>
+<form method="post" id="rules-form"data-limits="{{ limits|tojson|forceescape }}">
   <input type="hidden" name="back" value="{{ back }}">
   <div class="sr-grid">
+    <section class="card">
+      <h2>Αυτόματος κύκλος</h2>
+      <p class="muted">Για προμηθευτές με διάφορα είδη.</p>
+      <label class="sr-check">
+        <input type="checkbox" name="review" value="1" {{ 'checked' if review }}>
+        <span>⏸ Επιβεβαίωση πριν την αποστολή
+          <small>Χαρακτηρίζει αλλά δεν στέλνει· τον στέλνεις εσύ από τα «Χαρακτηρισμένα».</small></span>
+      </label>
+    </section>
+    <section class="card">
+      <h2>ΦΠΑ κατά την είσπραξη</h2>
+      <p class="muted">Ειδικό καθεστώς του προμηθευτή· αποθηκεύεται αμέσως, ανεξάρτητα από τις προτάσεις.</p>
+      <label class="sr-check">
+        <input type="checkbox" name="art46" value="1" form="art46-form" onchange="this.form.submit()" {{ 'checked' if art46 }}>
+        <span>🕒 Άρθρο 46 (πρώην 39β)
+          <small>Στα τιμολόγιά του εμφανίζεται η επιλογή «ΦΠΑ με την πληρωμή (αρ. 46)».</small></span>
+      </label>
+    </section>
     <section class="card">
       <h2>Τρόπος χαρακτηρισμού</h2>
       <p class="muted">Ισχύει και στον μαζικό χαρακτηρισμό με την πρόταση.</p>
@@ -158,15 +180,6 @@
         <label title="Οι γραμμές αθροίζονται ανά κατηγορία ΦΠΑ και χαρακτηρίζονται μαζί">
           <input type="radio" name="post_mode" value="1" {{ 'checked' if post_mode }}> Συγκεντρωτικά</label>
       </fieldset>
-    </section>
-    <section class="card">
-      <h2>Αυτόματος κύκλος</h2>
-      <p class="muted">Για προμηθευτές με διάφορα είδη.</p>
-      <label class="sr-check">
-        <input type="checkbox" name="review" value="1" {{ 'checked' if review }}>
-        <span>⏸ Επιβεβαίωση πριν την αποστολή
-          <small>Χαρακτηρίζει αλλά δεν στέλνει· τον στέλνεις εσύ από τα «Χαρακτηρισμένα».</small></span>
-      </label>
     </section>
   </div>
 
