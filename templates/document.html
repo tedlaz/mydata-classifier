@@ -19,30 +19,13 @@
 .dc-pos{font:600 .8rem var(--font-data);color:var(--muted);padding:0 6px;white-space:nowrap}
 .dc-pos .sl{display:none}
 .dc-body{padding:12px clamp(12px,2.5vw,20px) 14px clamp(17px,2.5vw,25px)}
-.dc-top{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;align-items:flex-start}
-.dc-who{display:flex;gap:12px;align-items:center;min-width:0}
-.dc-av{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:.95rem;color:#fff;
-  background:linear-gradient(135deg,hsl(var(--h) 72% 60%),hsl(calc(var(--h) + 40) 68% 45%));box-shadow:0 10px 24px -12px hsl(var(--h) 70% 45%);
-  animation:dc-rise .5s var(--ease) both}
-.dc-hero h1{margin:0;font-size:clamp(1.1rem,2.2vw,1.4rem);font-weight:800;letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
-.dc-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
-.dc-meta span{font-size:.76rem;padding:2px 9px;border-radius:999px;background:var(--surface-3);border:1px solid var(--line-soft);color:var(--ink-2);max-width:100%}
-.dc-meta .mono{font-family:var(--font-data)}
-.dc-meta .dc-kind{font-weight:800;letter-spacing:.06em;color:var(--c);background:var(--c-soft);border-color:var(--c-line)}
-/* Πιστωτικό: ριγέ κεφαλίδα (tokens θέματος), τύπος σε κόκκινο σήμα. */
+/* Πιστωτικό: ριγέ κεφαλίδα (tokens θέματος), τίτλος σε κόκκινο. */
 .dc-hero--credit{border:2px solid var(--err);background:repeating-linear-gradient(-45deg,var(--surface) 0 14px,var(--err-soft) 14px 28px)}
-.dc-hero--credit .dc-meta .dc-type{font-weight:800;letter-spacing:.08em;color:#fff;background:var(--err);border-color:var(--err);font-size:.85rem;padding:3px 12px}
-.dc-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.dc-acts form{margin:0}
 .dc-vatcash{display:flex;gap:6px;align-items:center}
 .dc-vatcash-l{font-size:.72rem;font-weight:700;color:var(--muted);cursor:help}
 .dc-vatcash .seg{padding:2px;border-radius:8px}
 .dc-vatcash .seg label{padding:2px 8px;font-size:.74rem;gap:4px;border-radius:6px}
 .dc-vatcash .seg input{width:11px;height:11px}
-/* Τρόποι πληρωμής (από το XML) */
-.dc-meta .pm{display:inline-flex;gap:6px;align-items:center;background:var(--warn-soft);border-color:var(--warn-line);color:var(--ink)}
-.dc-meta .pm b{font:700 .76rem var(--font-data);color:var(--warn)}
-
 /* Τρέχουσα κατάσταση */
 .dc-status{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:.8rem;font-weight:700;white-space:nowrap;
   background:var(--surface);border:1px solid var(--line);color:var(--ink)}
@@ -50,19 +33,7 @@
 .dc-status--unclassified{--st:#e0a526} .dc-status--classified{--st:#7a83f5}
 .dc-status--sent{--st:#22b8cf} .dc-status--confirmed{--st:#1fbf8a}
 
-/* Σύνολα: ζώνη «απόδειξης» με διακεκομμένη γραμμή. */
-.dc-tots{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:12px;border-top:1px dashed var(--line);padding-top:10px;gap:8px}
-.dc-tot{padding:6px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-soft);min-width:0;
-  animation:dc-rise .5s var(--ease) both;animation-delay:calc(var(--i) * 70ms + 150ms)}
-.dc-tot span{display:block;font-size:.68rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.07em}
-.dc-tot b{display:block;font:800 1.05rem/1.25 var(--font-data);color:var(--ink)}
-.dc-tot--g{background:var(--c-soft);border-color:var(--c-line)}
-.dc-tot--g span,.dc-tot--g b{color:var(--c)}
-.dc-tot--g b{font-size:1.2rem}
-/* Μεγάλη σειρά/αριθμός: οριζόντια κύλιση μέσα στην κάρτα. */
-.dc-tot--sa b{overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
-
-/* Κινητό: nav σε μία γραμμή, σύνολα ανά δύο, «Σύνολο» σε όλο το πλάτος. */
+/* Κινητό: nav σε μία γραμμή. */
 @media (max-width:600px){
   .dc-nav{gap:6px}
   .dc-back-t{display:none}
@@ -72,15 +43,6 @@
   .dc-pos .of{display:none}
   .dc-pos .sl{display:inline}
   .dc-pos{padding:0 2px}
-  .dc-av{width:36px;height:36px;font-size:.85rem}
-  .dc-who{align-items:flex-start}
-  .dc-meta span{font-size:.7rem}
-  .dc-meta .dc-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .dc-tots{grid-template-columns:1fr 1fr;gap:6px}
-  .dc-tot{padding:6px 10px}
-  .dc-tot b{font-size:.95rem}
-  .dc-tot--g{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline}
-  .dc-tot--g b{font-size:1.3rem}
 }
 .dc > .card{animation:dc-rise .5s var(--ease) both;animation-delay:calc(var(--i, 0) * 90ms + 250ms)}
 /* Ενότητες: δικό τους χρώμα η καθεμία (λωρίδα, εικονίδιο, επικεφαλίδες πίνακα). */
@@ -88,6 +50,8 @@
 .dc-sec--tax{--c:var(--warn);--c-soft:var(--warn-soft);--c-line:var(--warn-line)}
 .dc-sec--doc{--c:var(--info);--c-soft:var(--info-soft);--c-line:var(--info-line)}
 .dc-sec h2{display:flex;align-items:center;gap:10px;color:var(--c)}
+.dc-lines-acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:0}
+.dc-lines-acts .btn{justify-content:center;text-align:center}
 .dc-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--c-soft);border:1px solid var(--c-line);font-size:1.05rem}
 .dc-sec .doc-lines thead th{background:var(--c-soft);color:var(--c)}
 .dc-sec .doc-lines .th-group th{color:var(--c)}
@@ -95,12 +59,13 @@
 .dc-sec--lines .line-taxes > td{background:var(--warn-soft)}
 .dc-sec--lines .line-taxes .kicker{color:var(--warn)}
 .dc-sec--lines .line-taxes .tax-table thead th{background:color-mix(in srgb,var(--warn-soft) 60%,var(--surface));color:var(--warn)}
-/* Χαρακτηρισμός γραμμής: δικό του φόντο (info) ώστε να ξεχωρίζει από τα στοιχεία της γραμμής. */
-.dc-sec--lines .doc-lines :is(td.c-cls,td.cls){background:var(--info-soft)}
-.dc-sec--lines .doc-lines thead :is(th.c-cls,th.cls){background:color-mix(in srgb,var(--info-soft) 70%,var(--info-line));color:var(--info)}
+/* Χαρακτηρισμός γραμμής: ουδέτερη επιφάνεια του θέματος + διαχωριστική γραμμή accent. */
+.dc-sec--lines .doc-lines :is(td.c-cls,td.cls){background:var(--surface-2)}
+.dc-sec--lines .doc-lines thead :is(th.c-cls,th.cls){background:var(--surface-3);color:var(--ink-2)}
 /* Εναλλάξ χρώμα ανά γραμμή παραστατικού (όχι ανά <tr>: μια γραμμή μπορεί να έχει πολλούς χαρακτηρισμούς). */
 .dc-sec--lines .doc-lines tr.line-alt > td{background:var(--surface-3)}
-.dc-sec--lines .doc-lines tr.line-alt > :is(td.c-cls,td.cls){background:color-mix(in srgb,var(--info-soft) 75%,var(--info-line))}
+.dc-sec--lines .doc-lines tr.line-alt > :is(td.c-cls,td.cls){background:var(--surface-3)}
+.dc-sec--lines .doc-lines :is(td.c-vat + td.c-cls,thead tr:last-child th.c-vat + th,tr:not(.line-first) td.c-cls:first-child,.th-group th + th){border-left:2px solid var(--accent)}
 /* Κινητό: ΑΑ, Καθαρή αξία, Κατηγ. ΦΠΑ, ΦΠΑ στην ίδια σειρά (ετικέτα πάνω, τιμή κάτω)· οι χαρακτηρισμοί από κάτω. */
 @media (max-width:640px){
   .dc .doc-lines--stack tr:not([hidden]){display:flex;flex-wrap:wrap}
@@ -125,7 +90,7 @@
 .vat-exempt{display:block;margin-top:5px;font-size:.74rem;line-height:1.3;color:var(--muted)}
 .dc-sec--lines .line-tax-btn{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-line)}
 .dc.is-loading{opacity:.55;pointer-events:none;transition:opacity .2s}
-[data-same-page] :is(.dc,.dc-av,.dc-tot,.dc > .card){animation:none}
+[data-same-page] :is(.dc,.dc > .card){animation:none}
 @media (prefers-reduced-motion:reduce){ .dc *,.dc *::after{animation:none!important} }
 /* Όλα τα στοιχεία (XML του myDATA) ως δέντρο */
 .dc-sec--xml{--c:var(--muted);--c-soft:var(--surface-3);--c-line:var(--line-soft)}
@@ -137,6 +102,51 @@
 .xml-links a:hover{background:var(--accent);color:var(--on-accent)}
 .xml-links svg{width:20px;height:20px}
 .dc-sec--xml > details > summary::-webkit-details-marker{display:none}
+/* Προβολή «έντυπο»: κλασική δομή παραστατικού (εκδότης/λήπτης, στοιχεία, γραμμές, σύνολα). Επιλογή ανά χρήστη (localStorage). */
+.pp-head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.pp-head .dc-kind{font-size:.76rem;font-weight:800;letter-spacing:.06em;color:var(--c);background:var(--c-soft);border:1px solid var(--c-line);border-radius:999px;padding:2px 10px}
+.pp-type{flex:1 1 auto;min-width:0;margin:0;font-size:clamp(1rem,2vw,1.25rem);font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+.dc-hero--credit .pp-type{color:var(--err)}
+.pp-no{font:800 1.05rem var(--font-data);color:var(--ink);white-space:nowrap}
+.pp-no small{font:600 .7rem var(--font-ui,inherit);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pp-info{display:flex;flex-wrap:wrap;gap:4px 24px;margin:8px 0 0;font-size:.84rem}
+.pp-info div{display:flex;gap:6px;align-items:baseline}
+.pp-info dt{font-size:.68rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.07em}
+.pp-info dd{margin:0;font-family:var(--font-data);font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.pp-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:8px}
+.pp-party{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline;border:1px solid var(--line);border-radius:10px;padding:5px 12px;background:var(--surface-2)}
+.pp-party h3{flex-basis:100%;margin:0;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--c)}
+.pp-party .nm{font-weight:800;color:var(--ink);overflow-wrap:anywhere}
+.pp-party div{font-size:.82rem;color:var(--ink-2)}
+.pp-party .mono{font-family:var(--font-data)}
+.dc-ptots{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;padding:10px}
+.pp-acts{flex:1 1 260px;display:flex;flex-wrap:wrap;gap:10px}
+.pp-act{flex:1 1 240px;max-width:380px;padding:8px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-soft);box-shadow:inset 3px 0 0 var(--c,var(--accent))}
+.pp-act h3{margin:0 0 4px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--c,var(--accent))}
+.pp-act p{margin:0 0 6px;font-size:.76rem;color:var(--muted)}
+/* Έντυπο: πίνακας γραμμών πιο συμπαγής — εξαίρεση ΦΠΑ ως chip (περιγραφή στο tooltip), χωρίς κενές στήλες χαρακτηρισμού. */
+.dc-sec--lines .card-head{margin-bottom:8px}
+.dc-sec--lines .vat-badge{padding:1px 8px;font-size:.74rem}
+.dc-sec--lines .vat-exempt{display:inline-block;margin:0 0 0 6px;padding:1px 8px;border-radius:999px;font-size:.7rem;
+  background:var(--surface-3);border:1px solid var(--line-soft);color:var(--ink-2);cursor:help;white-space:nowrap}
+.dc-sec--lines .ex-d{display:none}
+.doc-lines--nocls :is(.cls,.c-cls){display:none}
+@media (min-width:641px){
+  .dc-sec--lines .doc-lines :is(td,th){padding:5px 12px}
+  .dc-sec--lines .doc-lines .th-group{display:none}
+  .dc-sec--lines .doc-lines tbody td{vertical-align:middle}
+  .dc-sec--lines .doc-lines tr.line-alt > td:not(.cls,.c-cls){background:transparent}
+  .dc-sec--lines .doc-lines .c-vat{width:auto;text-align:left;white-space:nowrap}
+  .doc-lines--nocls :is(.c-no,.num){width:1%;white-space:nowrap;padding-right:28px}
+}
+.pp-act--tot{--c:var(--accent);flex:0 1 300px}
+.pp-act--vat{--c:var(--warn)}
+.pp-act .dc-vatcash-l{display:none}
+.dc-ptots table{width:100%;border-collapse:collapse;font-size:.85rem}
+.dc-ptots td{padding:2px 0;border-bottom:1px solid var(--line-soft)}
+.dc-ptots td.num{text-align:right;font-family:var(--font-data);font-weight:700;padding-left:24px}
+.dc-ptots tr.g td{border-top:2px solid var(--ink);border-bottom:0;font-weight:800;font-size:1rem;padding-top:4px}
+.dc-ptots tr.pm td{color:var(--muted);font-size:.8rem}
 </style>
 
 <div class="dc" data-doc>
@@ -164,24 +174,19 @@
   </div>
 
   <div class="dc-body">
-  <div class="dc-top">
-    <div class="dc-who">
-      <div class="dc-av" style="--h:{{ ((inv.issuer_vat or '0')[-3:]|int(0) * 7) % 360 }}" aria-hidden="true">
-        {%- for w in (inv.issuer_name|cpname or '?').split()[:2] %}{{ w[0]|upper }}{% endfor -%}
-      </div>
-      <div style="min-width:0">
-        <h1 title="{{ inv.issuer_name or '' }}">{{ inv.issuer_name|cpname or "—" }}</h1>
-        <div class="dc-meta">
-          <span class="dc-kind dc-kind--{{ 'in' if is_income else 'out' }}">{{ 'ΕΣΟΔΑ' if is_income else 'ΕΞΟΔΑ' }}</span>
-          <span class="mono">ΑΦΜ {{ inv.issuer_vat or "—" }}</span>
-          <span class="mono">MARK {{ inv.mark }}</span>
-          {% if vat_cash %}<span class="pm" title="Ο ΦΠΑ του δεν μπαίνει στη δήλωση ΦΠΑ· μπαίνει με κάθε πληρωμή (εγγραφή 2.95)">🕒 Άρθρο 46 (39β)</span>{% endif %}
-          <span class="dc-type" title="{{ type_desc or '' }}">{{ inv.invoice_type or "—" }}{% if type_desc %} · {{ type_desc }}{% endif %}</span>
-          {% for p in payments or [] %}<span class="pm">💳 {{ p.method }}{% if pay_amount and p.amount %} <b>{{ money(p.amount|float) }} €</b>{% endif %}</span>{% endfor %}
-        </div>
-      </div>
-    </div>
-    <div class="dc-acts">
+  {% set own = {'vatNumber': active_company.AADE_VAT_NUMBER if active_company else '', 'name': active_company.company_name if active_company else ''} %}
+  {% set other = {'vatNumber': inv.issuer_vat or '', 'name': inv.issuer_name|cpname or ''} %}
+  {% set p_issuer = dict(own if is_income else other, **xml_issuer) %}
+  {% set p_recipient = dict(other if is_income else own, **xml_counterpart) %}
+  {% macro party(title, p) -%}
+    <section class="pp-party"><h3>{{ title }}</h3>
+      <div class="nm">{{ p.name or '—' }}</div>
+      {% if p.vatNumber %}<div>ΑΦΜ <span class="mono">{{ p.vatNumber }}</span>{% if p.country and p.country.split(' · ')[0] != 'GR' %} · {{ p.country.split(' · ')[-1] }}{% endif %}</div>{% endif %}
+      {% if p.branch and p.branch != '0' %}<div>Εγκατάσταση <span class="mono">{{ p.branch }}</span></div>{% endif %}
+      {% if p.address %}<div>{{ p.address }}</div>{% endif %}
+    </section>
+  {%- endmacro %}
+  {% set vatcash_form %}
     {% if not is_income %}
     {# Τιμολόγιο προμηθευτή στο ειδικό καθεστώς ΦΠΑ κατά την είσπραξη: ο ΦΠΑ εκπίπτει με κάθε πληρωμή, όχι εδώ. #}
     <form method="post" action="{{ url_for('document_vat_cash', mark=inv.mark) }}" class="dc-vatcash">
@@ -195,22 +200,30 @@
       <noscript><button type="submit" class="btn btn-ghost btn-sm">Αποθήκευση</button></noscript>
     </form>
     {% endif %}
+  {% endset %}
+  {% set copy_btn %}
     {% if not is_income and status == 'confirmed' and inv.invoice_type in self_types and active_company.allow_new %}
     <a class="btn btn-ghost btn-sm" href="{{ url_for('entry', copy=inv.mark) }}" title="Νέο παραστατικό με τα ίδια στοιχεία και χαρακτηρισμούς">📄 Αντιγραφή σε νέα εγγραφή</a>
     {% endif %}
+  {% endset %}
+  <div class="dc-paper">
+    {% set uid = xml_tree|selectattr('tag', 'eq', 'uid')|map(attribute='value')|first %}
+    <div class="pp-head">
+      <span class="dc-kind">{{ 'ΕΣΟΔΑ' if is_income else 'ΕΞΟΔΑ' }}</span>
+      <h1 class="pp-type">{{ type_desc or 'Παραστατικό' }}{% if inv.invoice_type %} ({{ inv.invoice_type }}){% endif %}</h1>
+      <span class="pp-no"><small>Σειρά</small> {{ inv.series or '0' }} <small>Αρ.</small> {{ inv.aa or '—' }}</span>
     </div>
-  </div>
-
-  <div class="dc-tots">
-    <div class="dc-tot" style="--i:0"><span>Ημερομηνία</span><b>{{ '/'.join(inv.issue_date.split('-')[::-1]) if inv.issue_date else '—' }}</b></div>
-    <div class="dc-tot dc-tot--sa" style="--i:0"><span>Σειρά / Αριθμός</span><b>{{ inv.series or "0" }}/{{ inv.aa or "" }}</b></div>
-    <div class="dc-tot" style="--i:0"><span>Καθαρή αξία</span><b>{{ money(inv.total_net) }} €</b></div>
-    <div class="dc-tot" style="--i:1"><span>ΦΠΑ</span><b>{{ money(inv.total_vat) }} €</b></div>
-    {% for col, label in (("total_withheld", "Παρακρατήσεις"), ("total_deductions", "Κρατήσεις"), ("total_fees", "Τέλη"),
-                          ("total_stamp_duty", "Χαρτόσημο"), ("total_other_taxes", "Λοιποί φόροι")) if inv.extra_totals.get(col) %}
-    <div class="dc-tot" style="--i:{{ loop.index + 1 }}"><span>{{ label }}</span><b>{{ money(inv.extra_totals[col]) }} €</b></div>
-    {% endfor %}
-    <div class="dc-tot dc-tot--g" style="--i:6"><span>Σύνολο</span><b>{{ money(inv.total_gross) }} €</b></div>
+    <div class="pp-parties">
+      {{ party('Εκδότης', p_issuer) }}
+      {{ party('Λήπτης', p_recipient) }}
+    </div>
+    <dl class="pp-info">
+      <div><dt>Ημερομηνία</dt><dd>{{ '/'.join(inv.issue_date.split('-')[::-1]) if inv.issue_date else '—' }}</dd></div>
+      {% if payments %}<div><dt>Πληρωμή</dt><dd>{{ payments|map(attribute='method')|join(', ') }}</dd></div>{% endif %}
+      <div><dt>MARK</dt><dd>{{ inv.mark }}</dd></div>
+      {% if uid %}<div><dt>UID</dt><dd>{{ uid }}</dd></div>{% endif %}
+      {% if xml_header.currency and xml_header.currency.split(' · ')[0] != 'EUR' %}<div><dt>Νόμισμα</dt><dd>{{ xml_header.currency.split(' · ')[0] }}</dd></div>{% endif %}
+    </dl>
   </div>
   </div>
 </header>
@@ -253,14 +266,17 @@
     <h2><span class="dc-ico">📋</span>Γραμμές &amp; χαρακτηρισμοί
       {% if status == 'confirmed' %}<span class="pill" title="Πηγή χαρακτηρισμού">{{ 'Manually (τοπικά)' if source == 'manual' else 'rest (myDATA)' }}</span>{% endif %}
     </h2>
+    <div class="btn-row dc-lines-acts">
+    {% if inv.mark and inv.mark.isdigit() %}<a class="btn btn-ghost" href="{{ url_for('mark_lookup', m=inv.mark, back=request.full_path) }}">🔎 Ανάλυση MARK</a>{% endif %}
     {% if local_action != 'create' and not is_income and active_company.allow_classify %}
     <a class="btn" href="{{ url_for('classify', mark=inv.mark, back=back) }}">✏️ {{ 'Αλλαγή χαρακτηρισμού' if line_cls or doc_cls else 'Χαρακτηρισμός' }}</a>
     {% endif %}
+    </div>
   </div>
   {% if flags %}<div class="chips">{{ cls_chips(flags) }}</div>{% endif %}
 
   <div class="table-scroll">
-  <table class="doc-lines doc-lines--stack">
+  <table class="doc-lines doc-lines--stack{{ ' doc-lines--nocls' if not line_cls }}">
     <thead>
       <tr class="th-group">
         <th colspan="4">Γραμμή παραστατικού</th>
@@ -293,7 +309,7 @@
           <span class="vat-badge">{{ line.vat_category }}{% if vat_rates.get(line.vat_category|string) %} · {{ vat_rates[line.vat_category|string] }}{% endif %}</span>
           {% else %}<span class="mono">—</span>{% endif %}
           {% set ex = exemptions.get(line.line_number) %}
-          {% if ex %}<span class="vat-exempt" title="Κατηγορία εξαίρεσης ΦΠΑ">Εξαίρεση {{ ex }} · {{ exemption_labels.get(ex, '') }}</span>{% endif %}
+          {% if ex %}<span class="vat-exempt" title="Κατηγορία εξαίρεσης ΦΠΑ: {{ exemption_labels.get(ex, '') }}">Εξαίρεση {{ ex }}<span class="ex-d"> · {{ exemption_labels.get(ex, '') }}</span></span>{% endif %}
         </td>
         {% endif %}
         {% if r %}{{ cls_cells(r) }}
@@ -316,7 +332,34 @@
   </table>
   </div>
   {% if classification_mark %}<p class="muted small">MARK χαρακτηρισμού <span class="mono">{{ classification_mark }}</span>{% if classification_mark == inv.mark %} (ενσωματωμένος στο παραστατικό){% endif %}</p>{% elif inv.cls_source %}<p class="muted small">Χαρακτηρισμός: {{ inv.cls_source }}</p>{% endif %}
-  <p>{% if inv.mark and inv.mark.isdigit() %}<a class="btn btn-ghost btn-sm" href="{{ url_for('mark_lookup', m=inv.mark, back=request.full_path) }}">🔎 Ανάλυση MARK</a>{% endif %}</p>
+</div>
+
+{# Σύνολα εντύπου (μόνο στην προβολή «έντυπο») #}
+<div class="card dc-ptots">
+  <section class="pp-act pp-act--tot"><h3>Σύνολα</h3>
+  <table>
+    <tr><td>Καθαρή αξία</td><td class="num">{{ money(inv.total_net) }} €</td></tr>
+    <tr><td>ΦΠΑ</td><td class="num">{{ money(inv.total_vat) }} €</td></tr>
+    {% for col, label in (("total_withheld", "Παρακρατήσεις"), ("total_deductions", "Κρατήσεις"), ("total_fees", "Τέλη"),
+                          ("total_stamp_duty", "Χαρτόσημο"), ("total_other_taxes", "Λοιποί φόροι")) if inv.extra_totals.get(col) %}
+    <tr><td>{{ label }}</td><td class="num">{{ money(inv.extra_totals[col]) }} €</td></tr>
+    {% endfor %}
+    <tr class="g"><td>Σύνολο</td><td class="num">{{ money(inv.total_gross) }} €</td></tr>
+    {% for p in payments or [] %}<tr class="pm"><td>💳 {{ p.method }}</td><td class="num">{{ money(p.amount|float) ~ ' €' if pay_amount and p.amount else '' }}</td></tr>{% endfor %}
+  </table>
+  </section>
+  {% if vatcash_form|trim or copy_btn|trim %}
+  <div class="pp-acts">
+    {% if vatcash_form|trim %}
+    <section class="pp-act pp-act--vat"><h3>Έκπτωση ΦΠΑ</h3>
+      <p>Πότε μπαίνει ο ΦΠΑ στη δήλωση ΦΠΑ</p>{{ vatcash_form }}</section>
+    {% endif %}
+    {% if copy_btn|trim %}
+    <section class="pp-act"><h3>Νέα εγγραφή</h3>
+      <p>Νέο παραστατικό με τα ίδια στοιχεία και χαρακτηρισμούς</p>{{ copy_btn }}</section>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 
 {# Φόροι & κρατήσεις σε επίπεδο παραστατικού (taxesTotals). Παλιά ανάκτηση χωρίς ανάλυση

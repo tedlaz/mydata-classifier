@@ -122,6 +122,7 @@
   ];
 
   const PRESETS = [
+    {label: 'Βιβλίο εσόδων-εξόδων', book: true},
     {label: 'Χρονική εξέλιξη', rows: 'month', cols: 'kind', m: 'net', chart: 'bar'},
     {label: 'Μήνες × είδος › κατηγορία Ε3', rows: 'month', cols: 'kind', csub: 'e3c', m: 'net', chart: 'bar'},
     {label: 'Αποτέλεσμα ανά τρίμηνο', rows: 'quarter', cols: '', m: 'res', chart: 'line'},
@@ -143,7 +144,7 @@
   // ---------------------------------------------------------------- κατάσταση (και στο URL #…)
   // slices[dim] = κλειδί (ένα μέλος, π.χ. από drill-down) ή λίστα κλειδιών (φίλτρο πολλαπλής επιλογής).
   const state = {rows: 'month', cols: 'kind', m: 'net', sub: '', csub: '', copen: new Set(), chart: 'bar', from: '', to: '', slices: {},
-    sort: null, all: false, heat: true, open: new Set()};
+    sort: null, all: false, heat: true, open: new Set(), book: false, bqopen: new Set(), bopen: new Set(), bpage: 0};
   (function load() {
     const p = new URLSearchParams(location.hash.slice(1));
     if (!p.has('rows')) {  // πρώτη επίσκεψη: τρέχον έτος (ή το πιο πρόσφατο με δεδομένα)
@@ -160,6 +161,7 @@
     const csub = p.get('csub');
     if (csub in DIMS && csub !== state.rows && csub !== state.cols && state.cols in DIMS) state.csub = csub;
     if (CHARTS.some(x => x[0] === p.get('chart'))) state.chart = p.get('chart');
+    state.book = p.get('book') === '1';
     state.from = p.get('from') || '';
     state.to = p.get('to') || '';
     for (const k of new Set([...p.keys()].filter(k => k.startsWith('s.') && k.slice(2) in DIMS))) {
@@ -170,6 +172,7 @@
   function save() {
     const p = new URLSearchParams({rows: state.rows, cols: state.cols, m: state.m, sub: state.sub, csub: state.csub, chart: state.chart,
       from: state.from, to: state.to});
+    if (state.book) p.set('book', '1');
     for (const [k, v] of Object.entries(state.slices)) [].concat(v).forEach(x => p.append('s.' + k, x));
     history.replaceState(null, '', '#' + p);
   }
@@ -332,7 +335,7 @@
     }).join('');
 
     $('[data-presets]').innerHTML = PRESETS.map((p, i) => {
-      const on = p.rows === state.rows && p.cols === state.cols && (p.cols in MEASURE_SETS || p.m === state.m) &&
+      const on = p.book ? state.book : !state.book && p.rows === state.rows && p.cols === state.cols && (p.cols in MEASURE_SETS || p.m === state.m) &&
         (p.sub || '') === state.sub && (p.csub || '') === state.csub && (p.kind || '') === (state.slices.kind || '') &&
         Object.keys(state.slices).every(k => k === 'kind');
       return `<button type="button" class="ol-preset" data-preset="${i}" aria-pressed="${on}">${esc(p.label)}</button>`;
@@ -982,13 +985,131 @@
     URL.revokeObjectURL(a.href);
   }
 
+  // ---------------------------------------------------------------- βιβλίο εσόδων-εξόδων
+  // Τρίμηνο › μήνας › παραστατικά (χρονολογικά), με πτυσσόμενα τρίμηνα και μήνες, γενικό σύνολο και σελίδες
+  // με «Από μεταφορά / Σε μεταφορά» — ίδιο διάστημα και φίλτρα με τον κύβο.
+  // v = [καθαρή εσόδων, ΦΠΑ εκροών, καθαρή εξόδων, ΦΠΑ εισροών, μη εκπιπτόμενος ΦΠΑ].
+  // c = ό,τι μετρά στη μεταφορά: η ορατή γραμμή που κρύβει τα παραστατικά της (κλειστό τρίμηνο/μήνας) ή το παραστατικό.
+  const BOOK_PAGE = 50;
+  const zero5 = () => [0, 0, 0, 0, 0];
+  const addTo = (a, v) => v.forEach((x, j) => { a[j] += x; });
+  function bookLines(expandAll) {
+    const by = new Map();
+    for (const f of filtered(state.slices)) {
+      const v = by.get(f[0]) || by.set(f[0], zero5()).get(f[0]), o = docs[f[0]].k === 'ex' ? 2 : 0;
+      v[o] += f[4];
+      v[o + 1] += f[5];
+      if (o) v[4] += f[12];
+    }
+    const list = [...by].sort((a, b) => docs[a[0]].date.localeCompare(docs[b[0]].date) || docs[a[0]].mark.localeCompare(docs[b[0]].mark));
+    const out = [], g = zero5();
+    let qh = null, mh = null;
+    for (const [i, v] of list) {
+      const d = docs[i], mk = d.date.slice(0, 7), qk = DIMS.quarter.key(null, d) || '';
+      if (!qh || qk !== qh.k) {
+        out.push(qh = {t: 'q', k: qk, v: zero5(), n: 0, open: expandAll || state.bqopen.has(qk)});
+        if (!qh.open) qh.c = qh.v;
+        mh = null;
+      }
+      if (!mh || mk !== mh.k) {
+        mh = {t: 'm', k: mk, v: zero5(), n: 0, open: expandAll || state.bopen.has(mk)};
+        if (qh.open) {
+          out.push(mh);
+          if (!mh.open) mh.c = mh.v;
+        }
+      }
+      qh.n++;
+      mh.n++;
+      [qh.v, mh.v, g].forEach(a => addTo(a, v));
+      if (qh.open && mh.open) out.push({t: 'd', i, v, c: v, alt: mh.n % 2 === 0});
+    }
+    if (list.length) out.push({t: 'g', label: 'Γενικό σύνολο', v: g});
+    return out;
+  }
+  const bookRes = v => [v[0] - v[2] - v[4], v[1] - (v[3] - v[4])];  // αποτέλεσμα, διαφορά ΦΠΑ
+  const bookNd = lines => lines.some(l => Math.abs(l.v[4]) >= 0.005);
+  // ΦΠΑ εξόδων σε μία μόνο στήλη: εκπιπτόμενος ή (όταν υπάρχει) μη εκπιπτόμενος.
+  const bookCols = (nd, v) => [v[0], v[1], v[2], v[3] - v[4], ...(nd ? [v[4]] : [])];
+  const foldName = l => dimName(l.t === 'q' ? 'quarter' : 'month', l.k);
+  const TOG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+
+  // Όλα τα τρίμηνα και οι μήνες τους ανοιχτά;
+  const bookAllOpen = () => bookLines(true).every(l => l.t === 'q' ? state.bqopen.has(l.k) : l.t !== 'm' || state.bopen.has(l.k));
+
+  function renderBook() {
+    const lines = bookLines(false), nd = bookNd(lines);
+    const pages = Math.max(1, Math.ceil(lines.length / BOOK_PAGE));
+    state.bpage = Math.min(Math.max(state.bpage, 0), pages - 1);
+    const start = state.bpage * BOOK_PAGE, page = lines.slice(start, start + BOOK_PAGE);
+    const carry = zero5();
+    lines.slice(0, start).forEach(l => { if (l.c) addTo(carry, l.c); });
+    const url = root.dataset.docUrl, back = encodeURIComponent(location.pathname + location.hash);
+    // Κάθετη γραμμή στην αρχή κάθε ομάδας στηλών: Έσοδα, Έξοδα, Αποτέλεσμα.
+    const GS = new Set([0, 2, nd ? 5 : 4]), gs = j => GS.has(j) ? ' ol-bk-gs' : '';
+    const num = (v, j, blank) => `<td class="num${gs(j)}">${blank && Math.abs(v) < 0.005 ? '' : `<span class="${numCls(v)}">${nf2.format(Math.abs(v) < 0.005 ? 0 : v)}</span>`}</td>`;
+    const sums = v => [...bookCols(nd, v), ...bookRes(v)].map((x, j) => num(x, j)).join('');
+    const total = (cls, label, v) => `<tr class="${cls}"><th colspan="3" scope="row">${label}</th>${sums(v)}</tr>`;
+    let html = '<thead><tr><th rowspan="2">Ημ/νία</th><th rowspan="2">Α/Α</th><th rowspan="2">Συναλλασσόμενος</th>' +
+      `<th class="ol-cg ol-bk-gs" colspan="2">${kindDot('kind', 'in')}Έσοδα</th><th class="ol-cg ol-bk-gs" colspan="${nd ? 3 : 2}">${kindDot('kind', 'ex')}Έξοδα</th>` +
+      '<th class="ol-cg ol-bk-gs" colspan="2">Αποτέλεσμα</th></tr><tr>' +
+      ['Αξία', 'ΦΠΑ', 'Αξία', ...(nd ? ['ΦΠΑ εκπ.', 'ΦΠΑ μη εκπ.'] : ['ΦΠΑ']), 'Αξία', 'ΦΠΑ']
+        .map((l, j) => `<th class="num${gs(j)}">${l}</th>`).join('') + '</tr></thead><tbody>';
+    if (start) html += total('ol-bk-c', 'Από μεταφορά', carry);
+    for (const l of page) {
+      if (l.c) addTo(carry, l.c);
+      if (l.t === 'q' || l.t === 'm') {
+        html += `<tr class="ol-bk-${l.t}"><th colspan="3" scope="row"><button type="button" class="ol-bk-mb" data-bfold="${l.t}:${l.k}" aria-expanded="${l.open}">` +
+          `<span class="ol-tog">${TOG}</span>${esc(foldName(l))}<small>${l.n} παρ.</small></button></th>${sums(l.v)}</tr>`;
+      } else if (l.t === 'd') {
+        const d = docs[l.i];
+        html += `<tr class="ol-bk-d${l.alt ? ' is-alt' : ''}"><td>${d.date.split('-').reverse().join('/')}</td>` +
+          `<td>${kindDot('kind', d.k)}<a href="${esc(url.replace('__MARK__', encodeURIComponent(d.mark)))}?back=${back}" ` +
+          `title="${esc(d.type + ' ' + (labels.type[d.type] || '') + ' · MARK ' + d.mark)}">${esc(d.aa || '—')}</a></td>` +
+          `<td><span class="ol-bk-cp" title="${esc(d.cpn || '')}">${esc(d.cpn || '—')}<small>${esc(d.cp)}</small></span></td>` +
+          bookCols(nd, l.v).map((v, j) => num(v, j, true)).join('') + '<td class="ol-bk-gs"></td><td></td></tr>';
+      } else html += total('ol-bk-g ol-foot', esc(l.label), l.v);
+    }
+    if (state.bpage < pages - 1) html += total('ol-bk-c', 'Σε μεταφορά', carry);
+    if (!lines.length) html += `<tr><td class="ol-empty" colspan="${nd ? 10 : 9}">Δεν υπάρχουν παραστατικά για τα τρέχοντα φίλτρα.</td></tr>`;
+    $('[data-book]').innerHTML = html + '</tbody>';
+    const n = lines.filter(l => l.t === 'q').reduce((s, l) => s + l.n, 0);
+    $('[data-book-title]').innerHTML = `Βιβλίο εσόδων-εξόδων <span class="pill">${n} ${n === 1 ? 'παραστατικό' : 'παραστατικά'}</span>`;
+    const exp = $('[data-bexpand]');
+    exp.hidden = !n;
+    exp.textContent = bookAllOpen() ? '⊟ Σύμπτυξη όλων' : '⊞ Ανάπτυξη όλων';
+    $('[data-book-pager]').innerHTML = pages < 2 ? '' :
+      `<button type="button" class="btn-ghost btn-sm" data-bpage="${state.bpage - 1}"${state.bpage ? '' : ' disabled'}>‹ Προηγούμενη</button>` +
+      `<span class="muted small">Σελίδα ${state.bpage + 1} από ${pages}</span>` +
+      `<button type="button" class="btn-ghost btn-sm" data-bpage="${state.bpage + 1}"${state.bpage < pages - 1 ? '' : ' disabled'}>Επόμενη ›</button>`;
+  }
+
+  function bookCsv() {
+    const rows = bookLines(true), nd = bookNd(rows);
+    const n = v => v.toFixed(2).replace('.', ','), q = s => '"' + String(s).replace(/"/g, '""') + '"';
+    const lines = [['Ημ/νία', 'Είδος', 'MARK', 'Α/Α', 'ΑΦΜ', 'Συναλλασσόμενος', 'Έσοδα καθαρή', 'ΦΠΑ εκροών',
+      'Έξοδα καθαρή', ...(nd ? ['ΦΠΑ εισροών εκπ.', 'ΦΠΑ εισροών μη εκπ.'] : ['ΦΠΑ εισροών']), 'Αποτέλεσμα', 'Διαφορά ΦΠΑ'].map(q).join(';')];
+    for (const r of rows) {
+      const d = r.t === 'd' ? docs[r.i] : null, label = r.t === 'g' ? r.label : 'Σύνολο ' + foldName(r);
+      lines.push([...(d ? [d.date, KIND[d.k], d.mark, d.aa, d.cp, d.cpn] : [label, '', '', '', '', '']).map(q),
+        ...bookCols(nd, r.v).map(n), ...(d ? ['', ''] : bookRes(r.v).map(n))].join(';'));
+    }
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'})),
+      download: `vivlio-esodon-exodon${state.from ? '-' + state.from : ''}${state.to ? '_' + state.to : ''}.csv`,
+    });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   // ---------------------------------------------------------------- events
   function render() {
     compute();
     renderControls();
     renderKpis();
-    renderTable();
-    renderChart();
+    root.classList.toggle('is-book', state.book);
+    $('[data-book-card]').hidden = !state.book;
+    if (state.book) { state.bpage = 0; renderBook(); }  // νέα φίλτρα/διάστημα: από την 1η σελίδα
+    else { renderTable(); renderChart(); }
     hideTip();
     save();
   }
@@ -1044,7 +1165,8 @@
       Object.assign(state, d.year ? {from: d.year + '-01-01', to: d.year + '-12-31'} : {from: '', to: ''});
     } else if ('preset' in d) {
       const p = PRESETS[+d.preset];
-      Object.assign(state, {rows: p.rows, cols: p.cols, m: p.m, sub: p.sub || '', csub: p.csub || '', chart: p.chart || state.chart,
+      if (p.book) { state.book = true; return render(); }
+      Object.assign(state, {book: false, rows: p.rows, cols: p.cols, m: p.m, sub: p.sub || '', csub: p.csub || '', chart: p.chart || state.chart,
         slices: p.kind ? {kind: p.kind} : {}, sort: null, all: false});
       state.open.clear();
       openFirstCols();
@@ -1096,6 +1218,22 @@
       t.setAttribute('aria-pressed', state.heat);
     } else if ('csv' in d) {
       return csv();
+    } else if ('bookCsv' in d) {
+      return bookCsv();
+    } else if ('bfold' in d) {
+      const [t, k] = [d.bfold[0], d.bfold.slice(2)], set = t === 'q' ? state.bqopen : state.bopen;
+      if (set.has(k)) set.delete(k); else set.add(k);
+      return renderBook();
+    } else if ('bexpand' in d) {
+      const all = bookAllOpen(), lines = bookLines(true);
+      state.bqopen = new Set(all ? [] : lines.filter(l => l.t === 'q').map(l => l.k));
+      state.bopen = new Set(all ? [] : lines.filter(l => l.t === 'm').map(l => l.k));
+      state.bpage = 0;
+      return renderBook();
+    } else if ('bpage' in d) {
+      state.bpage = +d.bpage;
+      renderBook();
+      return $('[data-book-card]').scrollIntoView({block: 'start', behavior: motion ? 'smooth' : 'auto'});
     } else return;
     render();
   });

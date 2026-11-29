@@ -2054,6 +2054,9 @@ def document(mark):
         xml_tree=(xml_tree := _xml_tree(row.get("raw_xml") or _local_xml(row))),
         xml_links=_xml_links(xml_tree),
         payments=_xml_payments(xml_tree),
+        xml_issuer=_xml_party(xml_tree, "issuer"),
+        xml_counterpart=_xml_party(xml_tree, "counterpart"),
+        xml_header=next(({c["tag"]: c["value"] for c in n["children"]} for n in xml_tree if n["tag"] == "invoiceHeader"), {}),
         has_xml=bool(xml_tree),
         local_xml=bool(xml_tree) and not row.get("raw_xml"),
         # {γραμμή: κατηγορία εξαίρεσης ΦΠΑ}· τοπικό draft (χωρίς XML) → από τις γραμμές του draft.
@@ -2251,6 +2254,22 @@ def _xml_payments(tree: list[dict]) -> list[dict]:
             if kids.get("type"):
                 out.append({"method": kids["type"].split(" · ", 1)[-1], "amount": kids.get("amount")})
     return out
+
+
+def _xml_party(tree: list[dict], tag: str) -> dict:
+    """Εκδότης/λήπτης (issuer/counterpart) του δέντρου _xml_tree → {vatNumber, name, branch, country, address}."""
+    for n in tree:
+        if n["tag"] == tag:
+            kids = {c["tag"]: c for c in n["children"]}
+            out = {k: c["value"] for k, c in kids.items() if c["value"]}
+            if not out.get("name") and kids.get("vatNumber", {}).get("hint"):
+                out["name"] = kids["vatNumber"]["hint"]
+            if adr := kids.get("address"):
+                a = {c["tag"]: c["value"] for c in adr["children"]}
+                out["address"] = ", ".join(x for x in (" ".join(filter(None, (a.get("street"), a.get("number")))),
+                                                      " ".join(filter(None, (a.get("postalCode"), a.get("city"))))) if x)
+            return out
+    return {}
 
 
 def _local_xml(row: dict) -> str:

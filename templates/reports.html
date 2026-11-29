@@ -81,6 +81,24 @@
     </p>
   </section>
 
+  <section class="card yr-table-card ol-book-card" data-book-card hidden>
+    <div class="ol-table-head">
+      <h2 data-book-title>Βιβλίο εσόδων-εξόδων</h2>
+      <div class="ol-table-tools">
+        <button type="button" class="btn-ghost btn-sm" data-bexpand></button>
+        <button type="button" class="btn-ghost btn-sm" data-book-csv>⭳ CSV</button>
+      </div>
+    </div>
+    <div class="yr-scroll"><table class="yr-table ol-book" data-book></table></div>
+    <div class="ol-more ol-bk-pager" data-book-pager></div>
+    <p class="muted small yr-note">
+      Ποσά σε €, με χρονολογική σειρά, σύνολα ανά μήνα και τρίμηνο. Κλικ στο τρίμηνο για τους μήνες του, στον μήνα για τα παραστατικά του.
+      «Από/Σε μεταφορά» = προοδευτικά σύνολα έως την αρχή/το τέλος της σελίδας. Ισχύουν το διάστημα και τα φίλτρα του κύβου.
+      Τα πιστωτικά αφαιρούνται. Αποτέλεσμα = καθαρά έσοδα − καθαρά έξοδα − μη εκπιπτόμενος ΦΠΑ·
+      ΦΠΑ = εκροών − εκπιπτόμενος εισροών (όπως στη Δήλωση ΦΠΑ Φ2).
+    </p>
+  </section>
+
   <dialog class="modal modal--wide yr-docs-modal" id="ol-docs" aria-label="Παραστατικά κελιού" closedby="any"></dialog>
   <dialog class="modal ol-fdlg" id="ol-filter" aria-label="Φίλτρο" closedby="any"></dialog>
 </div>

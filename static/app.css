@@ -1676,6 +1676,31 @@ table.doc-lines{width:100%;border-collapse:collapse;font-size:.9rem}
 .ol-foot th,.ol-foot td{background:var(--accent-soft) !important;border-top:2px solid var(--accent);font-weight:700}
 .ol-foot th{padding:12px;font-family:var(--font-ui);text-align:left;color:var(--accent-deep)}
 .ol-foot .ol-grand{color:var(--accent-deep)}
+/* Βιβλίο εσόδων-εξόδων: οι άξονες/διάγραμμα του κύβου δεν ισχύουν, μένουν διάστημα και φίλτρα */
+.olap.is-book .ol-axes > div:not(.ol-date),.olap.is-book .ol-swap,.olap.is-book .ol-chart-card,.olap.is-book .ol-table-card{display:none}
+.olap.is-book .ol-axes{grid-template-columns:repeat(2,minmax(0,220px))}
+.ol-book th.ol-cg{text-align:center}
+/* Πυκνό: πλάτος όσο το περιεχόμενο (όχι όλη η κάρτα), ελάχιστο κενό στηλών */
+.ol-book{width:auto;min-width:0}
+.ol-book thead th{padding:6px 6px 5px}
+.ol-book tbody td,.ol-book tbody th,.ol-book .ol-foot th{padding:4px 6px;line-height:1.35}
+.ol-book tr.ol-bk-d.is-alt td{background:color-mix(in oklab,var(--accent-soft) 45%,var(--surface))}
+.ol-book tr.ol-bk-d:hover td{background:var(--accent-soft)}
+.ol-bk-cp{display:block;max-width:320px;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-ui)}
+.ol-bk-cp small{margin-left:6px;color:var(--muted);font-family:var(--font-data)}
+.ol-book tr.ol-bk-m th,.ol-book tr.ol-bk-m td{background:var(--surface-2);font-weight:600;border-top:1px solid var(--line)}
+.ol-bk-mb{display:inline-flex;align-items:center;gap:6px;padding:2px 0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.ol-bk-mb:hover{color:var(--accent)}
+.ol-bk-mb .ol-tog{display:grid;place-items:center;width:20px;height:20px;color:var(--muted)}
+.ol-bk-mb[aria-expanded="true"] .ol-tog svg{transform:rotate(90deg)}
+.ol-book .ol-bk-gs{border-left:2px solid var(--line)}
+.ol-bk-mb small{font-weight:400;color:var(--muted)}
+.ol-book tr.ol-bk-q th,.ol-book tr.ol-bk-q td{padding:6px;background:color-mix(in oklab,var(--accent-soft) 70%,var(--surface));font-weight:700;border-top:2px solid var(--accent)}
+.ol-book tr.ol-bk-m .ol-bk-mb{padding-left:16px}
+.ol-book tr.ol-bk-d td:first-child{padding-left:42px}
+.ol-book tr.ol-bk-c th,.ol-book tr.ol-bk-c td{padding:6px;background:var(--surface-2);font-style:italic;color:var(--muted);border-bottom:1px dashed var(--line)}
+.ol-book tr[class^="ol-bk"] th{text-align:left;font-family:var(--font-ui)}
+.ol-bk-pager{gap:12px;align-items:center}
 .ol-table .ol-empty,.ol-chart .ol-empty{padding:28px 18px;text-align:center;color:var(--muted);font-family:var(--font-ui)}
 .ol-more{display:flex;justify-content:center;padding:10px}
 .ol-more:empty{display:none}
