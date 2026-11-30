@@ -73,7 +73,7 @@ assert flat["Χώρα"] == "CY · Κύπρος", flat
 c = A.app.test_client()
 page = c.get("/document/4001").get_data(as_text=True)
 assert "Όλα τα στοιχεία" in page and "Σχόλια γραμμής" in page
-assert re.search(r'class="pm">💳 Μετρητά <b>124,00 €</b>', page), "τρόπος πληρωμής στο header"
+assert re.search(r'class="pm"><td>💳 Μετρητά</td><td class="num">124,00 €</td>', page), "τρόπος πληρωμής στα σύνολα"
 r = c.get("/document/4001/xml")
 assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"] and r.get_data(as_text=True) == inv.raw_xml
 

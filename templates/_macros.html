@@ -189,11 +189,11 @@
 {% macro xml_field(n) -%}
   {% set v = n.value or '' %}
   {% set code, desc = (v.split(' · ', 1) + [''])[:2] %}
-  {# Στήλες του πλέγματος (όλα στις ίδιες κάθετες): ποσά/σύντομες τιμές 1· «κωδικός · περιγραφή» 2 ή 3 (η περιγραφή
-     αναδιπλώνεται)· μεσαίες σκέτες τιμές (UID) 3· μακριές σκέτες τιμές (URL) όλη τη γραμμή. #}
+  {# Όριο πλάτους κατά μήκος τιμής (app.css .xml-f--*): σύντομες όσο το περιεχόμενο· μακριές τιμές ως ένα όριο και
+     μετά αναδίπλωση· πολύ μακριές σκέτες τιμές (URL) όλη τη γραμμή. #}
   {% set span = (' xml-f--3' if v|length > 32 else ' xml-f--2' if v|length > 18 else '') if desc
                 else ' xml-f--full' if v|length > 48 else ' xml-f--3' if v|length > 24 else '' %}
-  <div class="xml-row xml-f{{ ' is-diff' if n.diff }}{{ ' xml-f--hint' if n.hint }}{{ span }}"
+  <div class="xml-row xml-f{{ ' is-diff' if n.diff }}{{ ' xml-f--hint' if n.hint }}{{ span }}" data-tag="{{ n.tag }}"
        {%- if n.hint %} title="{{ n.hint }} (από τους συναλλασσόμενους — δεν υπάρχει στο XML)"{% endif %}>
     <span title="{{ n.label }}">{{ n.label }}</span>
     {# URL (μόνο http/https) → σύνδεσμος σε νέα καρτέλα· «κωδικός · περιγραφή» → κωδικός + περιγραφή. #}

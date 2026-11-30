@@ -2089,7 +2089,7 @@ XML_LABELS = {
     "paymentMethods": "Τρόποι πληρωμής", "paymentMethodDetails": "Πληρωμή", "type": "Τύπος",
     "amount": "Ποσό", "paymentMethodInfo": "Πληροφορίες πληρωμής", "tipAmount": "Φιλοδώρημα",
     "transactionId": "Αναγνωριστικό συναλλαγής", "tid": "TID", "ProvidersSignature": "Υπογραφή παρόχου",
-    "ECRToken": "ECR token", "invoiceDetails": "Γραμμή", "lineNumber": "Α/Α γραμμής",
+    "ECRToken": "ECR token", "invoiceDetails": "Γραμμή", "lineNumber": "Α/Α",
     "recType": "Είδος γραμμής", "TaricNo": "Κωδ. TARIC", "itemCode": "Κωδ. είδους",
     "itemDescr": "Περιγραφή είδους", "fuelCode": "Κωδ. καυσίμου", "quantity": "Ποσότητα",
     "measurementUnit": "Μονάδα μέτρησης", "invoiceDetailType": "Επισήμανση γραμμής",
