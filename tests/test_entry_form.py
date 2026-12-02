@@ -348,7 +348,7 @@ assert db.get_template(cid, tid) is None
 c.post("/entry", data={"draft": json.dumps(dict(pay, series="XMLV", aa="1"))})
 mark = next(x["mark"] for x in db.get_documents(cid, "expense") if x["series"] == "XMLV")
 page = c.get(f"/document/{mark}").get_data(as_text=True)
-assert "αυτό είναι το XML που θα σταλεί" in page and "17.1 ·" in page, page[-3000:]
+assert "αυτό είναι το XML που θα σταλεί" in page and "(17.1)" in page, page[-3000:]
 xml = c.get(f"/document/{mark}/xml").get_data(as_text=True)
 assert "<invoiceType>17.1</invoiceType>" in xml and "InvoicesDoc" in xml
 db.create_local_expense(cid, {"issue_date": "2026-10-31", "invoice_type": "17.1", "series": "OLD", "aa": "1"},

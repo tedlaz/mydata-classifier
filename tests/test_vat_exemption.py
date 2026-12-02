@@ -49,5 +49,5 @@ assert "vatExemptionCategory" not in x
 print("ok")
 
 # 4) Η σελίδα της τοπικής εγγραφής (χωρίς XML) δείχνει την εξαίρεση από το draft.
-assert "Εξαίρεση 22 ·" in c.get(f"/document/{d['mark']}").get_data(as_text=True)
+assert "Εξαίρεση 22<span class=\"ex-d\"> ·" in c.get(f"/document/{d['mark']}").get_data(as_text=True)
 print("ok page")
