@@ -7594,6 +7594,11 @@ def supplier_documents(vat):
             for kind in ("income", "expense") for r in (db.get_documents(cid, kind) if cid else [])
             if r["counterparty_vat"] == vat]
     docs.sort(key=lambda d: (d[2].issue_date or "", db._mark_no(d[2].mark)), reverse=True)
+    if request.args.get("print"):  # καρτέλα A4 χωρίς σελιδοποίηση, για «Αποθήκευση ως PDF» από τον browser
+        return render_template("supplier_documents_print.html", vat=vat, docs=docs,
+                               supplier=db.get_supplier(vat) or {"vat": vat, "name": None},
+                               type_names=INVOICE_TYPE_NAMES, credit_types=CREDIT_INVOICE_TYPES,
+                               now_str=datetime.now().strftime("%d/%m/%Y %H:%M"))
     page_items, page, total_pages = paginate(docs, request.args.get("page"))
     back = _safe_back(request.args.get("back")) or url_for("suppliers")
     return render_template(

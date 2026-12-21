@@ -1,0 +1,67 @@
+{# Καρτέλα συναλλασσόμενου σε A4, οικονομική σε μελάνι: μαύρο σε λευκό, χωρίς φόντα / χρώματα / εικονίδια,
+   λεπτές γραμμές. Ανοίγει από το κουμπί «PDF» του supplier_documents και καλεί την εκτύπωση. #}
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+{# Ο τίτλος γίνεται το προτεινόμενο όνομα αρχείου του PDF. #}
+<title>Καρτέλα {{ vat }}{% if supplier.name %} - {{ supplier.name|cpname }}{% endif %}</title>
+<style>
+  @page{size:A4;margin:14mm 12mm 16mm}
+  @page{@bottom-right{content:"Σελίδα " counter(page) " / " counter(pages);font:7pt sans-serif;color:#000}}
+  *{color:#000;background:none!important;box-shadow:none!important}
+  body{font:9pt/1.35 Arial,Helvetica,sans-serif;margin:0;padding:16px;max-width:190mm;margin:0 auto}
+  header{border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  h1{font-size:13pt;margin:0}
+  .meta{text-align:right;font-size:8pt}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:2px 4px;border-bottom:.5pt solid #999;text-align:left;vertical-align:top}
+  th{border-bottom:1pt solid #000;font-weight:bold}
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+  .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .credit td{font-style:italic}
+  .foot{margin-top:10px;font-size:7pt}
+  .bar{text-align:right;margin-bottom:10px}
+  .bar button{font:10pt Arial,sans-serif;padding:6px 14px;border:1px solid #000;border-radius:4px;cursor:pointer}
+  @media print{body{padding:0;max-width:none}.bar{display:none}}
+</style>
+</head>
+<body>
+<div class="bar"><button type="button" onclick="print()">🖨 Εκτύπωση / PDF</button></div>
+<header>
+  <div>
+    <h1>{{ supplier.name|cpname or 'Χωρίς επωνυμία' }}</h1>
+    ΑΦΜ {{ vat }}
+  </div>
+  <div class="meta">
+    {% if active_company %}{{ active_company.company_name }}<br>{% endif %}
+    Καρτέλα παραστατικών · {{ docs|length }} εγγραφές
+  </div>
+</header>
+{% if docs %}
+<table>
+  <thead>
+    <tr><th>Ημ/νία</th><th>Βιβλίο</th><th>Τύπος</th><th>Σειρά/ΑΑ</th><th class="num">Καθαρή</th><th class="num">ΦΠΑ</th><th class="num">Σύνολο</th></tr>
+  </thead>
+  <tbody>
+    {% for kind, status, inv in docs %}
+    <tr class="{{ 'credit' if inv.invoice_type in credit_types }}">
+      <td>{{ inv.issue_date|el_date or '—' }}</td>
+      <td>{{ 'Έσοδο' if kind == 'income' else 'Έξοδο' }}</td>
+      <td>{{ inv.invoice_type or '' }} {{ type_names.get(inv.invoice_type, '') }}</td>
+      <td>{{ [inv.series, inv.aa]|select|join(' / ') or '—' }}</td>
+      <td class="num">{{ inv.total_net|el_amount }}</td>
+      <td class="num">{{ inv.total_vat|el_amount }}</td>
+      <td class="num">{{ inv.total_gross|el_amount }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Δεν υπάρχουν παραστατικά για τον συναλλασσόμενο στην ενεργή εταιρεία.</p>
+{% endif %}
+<p class="foot">Εκτυπώθηκε {{ now_str }} · Ποσά σε €. Τα πιστωτικά εμφανίζονται με πλάγια γράμματα.</p>
+<script>addEventListener('load', () => setTimeout(print, 300));</script>
+</body>
+</html>

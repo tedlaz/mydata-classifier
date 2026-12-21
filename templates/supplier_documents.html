@@ -26,6 +26,8 @@
       </div>
     </div>
     <div class="btn-row">
+      <a class="btn btn-ghost" href="{{ url_for('supplier_documents', vat=vat, print=1) }}" target="_blank"
+         title="Εκτύπωση ή αποθήκευση ως PDF (όλα τα παραστατικά)">🖨 PDF</a>
       <a class="btn btn-ghost" href="{{ url_for('supplier_rules', vat=vat, back=request.full_path) }}">⚙ Διαχείριση</a>
     </div>
   </div>
