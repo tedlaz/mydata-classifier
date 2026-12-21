@@ -19,7 +19,8 @@ for i in range(60):  # > μία σελίδα της οθόνης
     }, "classified")
 c = A.app.test_client()
 
-assert "print=1" in c.get("/suppliers/111/documents").get_data(as_text=True)
+screen = c.get("/suppliers/111/documents").get_data(as_text=True)
+assert "print=1" in screen and 'target="_blank"' not in screen
 p = c.get("/suppliers/111/documents?print=1").get_data(as_text=True)
 assert "60 εγγραφές" in p and p.count("<tr") == 61, "όλα τα παραστατικά σε μία σελίδα"
 assert "MARK" not in p and "Κατάσταση" not in p

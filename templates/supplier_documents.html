@@ -26,8 +26,9 @@
       </div>
     </div>
     <div class="btn-row">
-      <a class="btn btn-ghost" href="{{ url_for('supplier_documents', vat=vat, print=1) }}" target="_blank"
-         title="Εκτύπωση ή αποθήκευση ως PDF (όλα τα παραστατικά)">🖨 PDF</a>
+      {# Φορτώνει την καρτέλα A4 σε κρυφό iframe, που καλεί μόνο του την εκτύπωση: χωρίς νέα σελίδα. #}
+      <button type="button" class="btn btn-ghost" title="Εκτύπωση ή αποθήκευση ως PDF (όλα τα παραστατικά)"
+              onclick="let f=document.getElementById('sd-print');f&&f.remove();f=document.createElement('iframe');f.id='sd-print';f.style.cssText='position:fixed;left:-10000px;width:800px;height:600px;border:0';f.src='{{ url_for('supplier_documents', vat=vat, print=1) }}';document.body.append(f)">🖨 PDF</button>
       <a class="btn btn-ghost" href="{{ url_for('supplier_rules', vat=vat, back=request.full_path) }}">⚙ Διαχείριση</a>
     </div>
   </div>
