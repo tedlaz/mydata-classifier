@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 {# Ο τίτλος γίνεται το προτεινόμενο όνομα αρχείου του PDF. #}
-<title>Καρτέλα {{ vat }}{% if supplier.name %} - {{ supplier.name|cpname }}{% endif %}</title>
+<title>{{ today }} Καρτέλλα {{ supplier.name|cpname or vat }}</title>
 <style>
   @page{size:A4;margin:14mm 12mm 16mm}
   @page{@bottom-right{content:"Σελίδα " counter(page) " / " counter(pages);font:7pt sans-serif;color:#000}}
@@ -62,6 +62,15 @@
 <p>Δεν υπάρχουν παραστατικά για τον συναλλασσόμενο στην ενεργή εταιρεία.</p>
 {% endif %}
 <p class="foot">Εκτυπώθηκε {{ now_str }} · Ποσά σε €. Τα πιστωτικά εμφανίζονται με πλάγια γράμματα.</p>
-<script>addEventListener('load', () => setTimeout(print, 300));</script>
+<script>
+  // Σε iframe (κουμπί PDF της καρτέλας) ο Chromium μπορεί να πάρει το όνομα αρχείου από τη γονική σελίδα:
+  // της δίνουμε προσωρινά τον ίδιο τίτλο.
+  addEventListener('load', () => setTimeout(() => {
+    const top = parent.document, old = top.title;
+    top.title = document.title;
+    print();
+    top.title = old;
+  }, 300));
+</script>
 </body>
 </html>

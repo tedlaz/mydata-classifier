@@ -25,4 +25,6 @@ p = c.get("/suppliers/111/documents?print=1").get_data(as_text=True)
 assert "60 εγγραφές" in p and p.count("<tr") == 61, "όλα τα παραστατικά σε μία σελίδα"
 assert "MARK" not in p and "Κατάσταση" not in p
 assert "app.css" not in p and 'onclick="print()"' in p
+from datetime import date  # noqa: E402
+assert f"<title>{date.today().isoformat()} Καρτέλλα 111</title>" in p  # χωρίς επωνυμία → ΑΦΜ
 print("OK")
