@@ -27,4 +27,11 @@ assert "MARK" not in p and "Κατάσταση" not in p
 assert "app.css" not in p and 'onclick="print()"' in p
 from datetime import date  # noqa: E402
 assert f"<title>{date.today().isoformat()} Καρτέλλα 111</title>" in p  # χωρίς επωνυμία → ΑΦΜ
+# Οθόνη παραστατικού: ΑΦΜ εκδότη → καρτέλα του.
+d = c.get("/document/1000").get_data(as_text=True)
+assert "/suppliers/111/documents?back=" in d, "σύνδεσμος ΑΦΜ → καρτέλα"
+# Βιβλίο εσόδων: ΑΦΜ λήπτη → καρτέλα του.
+db.upsert_document(cid, "income", {"mark": "2000", "issue_date": "2026-02-01", "issuer_vat": "222", "invoice_type": "1.1",
+    "total_net": 10.0, "total_vat": 2.4, "total_gross": 12.4, "lines": []}, "classified")
+assert "/suppliers/222/documents?back=" in c.get("/document/2000").get_data(as_text=True), "ΑΦΜ λήπτη → καρτέλα"
 print("OK")

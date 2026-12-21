@@ -181,7 +181,10 @@
   {% macro party(title, p) -%}
     <section class="pp-party"><h3>{{ title }}</h3>
       <div class="nm">{{ p.name or '—' }}</div>
-      {% if p.vatNumber %}<div>ΑΦΜ <span class="mono">{{ p.vatNumber }}</span>{% if p.country and p.country.split(' · ')[0] != 'GR' %} · {{ p.country.split(' · ')[-1] }}{% endif %}</div>{% endif %}
+      {# ΑΦΜ του συναλλασσόμενου (όχι της εταιρείας μας) → η καρτέλα του. #}
+      {% if p.vatNumber %}<div>ΑΦΜ {% if p.vatNumber == inv.issuer_vat -%}
+        <a class="mono" href="{{ url_for('supplier_documents', vat=p.vatNumber, back=request.full_path) }}" title="Καρτέλα συναλλασσόμενου">{{ p.vatNumber }}</a>
+        {%- else %}<span class="mono">{{ p.vatNumber }}</span>{% endif %}{% if p.country and p.country.split(' · ')[0] != 'GR' %} · {{ p.country.split(' · ')[-1] }}{% endif %}</div>{% endif %}
       {% if p.branch and p.branch != '0' %}<div>Εγκατάσταση <span class="mono">{{ p.branch }}</span></div>{% endif %}
       {% if p.address %}<div>{{ p.address }}</div>{% endif %}
     </section>
