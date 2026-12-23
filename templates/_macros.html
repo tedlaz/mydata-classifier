@@ -157,9 +157,9 @@
   {# Enter: αποθήκευση των PDF, όχι το πρώτο κουμπί της φόρμας (π.χ. διαγραφή). #}
   <input name="folder" value="{{ folder }}" aria-label="Φάκελος για τα PDF" title="Φάκελος για τα PDF" style="flex:0 1 360px;width:auto"
          onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.click()}">
-  <button type="submit" formaction="{{ url_for('documents_pdf') }}" name="to" value="folder" class="btn-ghost" data-require=".sel">📁 PDF επιλεγμένων στον φάκελο</button>
+  <button type="submit" formaction="{{ url_for('documents_pdf') }}" name="to" value="folder" class="btn-ghost" data-require=".sel" data-pdf-job>📁 PDF επιλεγμένων στον φάκελο</button>
   {% endif %}
-  <button type="submit" formaction="{{ url_for('documents_pdf') }}" name="to" value="zip" class="btn-ghost" data-require=".sel" data-fetch="parastatika.zip">⬇ PDF επιλεγμένων σε ZIP</button>
+  <button type="submit" formaction="{{ url_for('documents_pdf') }}" name="to" value="zip" class="btn-ghost" data-require=".sel" data-pdf-job>⬇ PDF επιλεγμένων σε ZIP</button>
 </div>
 {%- endmacro %}
 

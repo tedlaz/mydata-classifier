@@ -3,6 +3,7 @@ import io
 import os
 import tempfile
 import threading
+import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -110,14 +111,30 @@ for mark, typ in (("5", "1.1"), ("6", "5.1")):
         "raw_xml": f"<invoice><downloadingInvoiceUrl>{base}/direct/{ID}</downloadingInvoiceUrl></invoice>"}, "confirmed")
 want = {"2026-01-10 Α-Φοι -Τεστ-- ΟΕ 111 Δ-Α-7.pdf", "2026-01-10 Α-Φοι -Τεστ-- ΟΕ 111 Δ-Α-7 6.pdf"}
 folder = os.path.join(tempfile.mkdtemp(), "νέος")
-r = c.post("/documents/pdf", data={"marks": ["5", "6", "2"], "to": "folder", "folder": f'"{folder}"'})
-assert r.status_code == 302 and set(os.listdir(folder)) == want, os.listdir(folder)
+
+
+def job(**data):
+    r = c.post("/documents/pdf", data=data)
+    assert r.status_code == 202, r.get_data(as_text=True)
+    url = "/documents/pdf/" + r.json["id"]
+    for _ in range(300):
+        if (j := c.get(url).json)["ready"]:
+            return j
+        time.sleep(0.1)
+    raise AssertionError("δεν τελείωσε")
+
+
+j = job(marks=["5", "6", "2"], to="folder", folder=f'"{folder}"')
+assert set(os.listdir(folder)) == want, os.listdir(folder)
+assert (j["saved"], j["total"], len(j["missing"]), j["folder"], j["url"]) == (2, 3, 1, folder, ""), j
 page = c.get("/invoices?view=confirmed").get_data(as_text=True)
-assert "Αποθηκεύτηκαν 2 PDF" in page and "Δεν κατέβηκαν 1" in page and 'name="marks"' in page and 'name="folder"' in page
-r = c.post("/documents/pdf", data={"marks": ["5", "6", "2"], "to": "zip"})
-z = zipfile.ZipFile(io.BytesIO(r.data))
-assert set(z.namelist()) == want | {"ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt"} and r.headers["X-Missing"] == "1", z.namelist()
-assert c.post("/documents/pdf", data={"marks": ["2"], "to": "zip"}).status_code == 422
+assert 'name="marks"' in page and 'name="folder"' in page
+j = job(marks=["5", "6", "2"], to="zip")
+z = zipfile.ZipFile(io.BytesIO(c.get(j["url"]).data))
+assert set(z.namelist()) == want | {"ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt"} and j["saved"] == 2, z.namelist()
+j = job(marks=["2"], to="zip")
+assert not j["url"] and len(j["missing"]) == 1, "τίποτα για λήψη"
+assert c.get("/documents/pdf/none").status_code == 404 and c.post("/documents/pdf", data={"to": "zip"}).status_code == 422
 c.post("/documents/pdf", data={"marks": ["5"], "to": "folder", "folder": "relative"})
 assert not os.path.exists("relative"), "μόνο πλήρης διαδρομή"
 far = {"REMOTE_ADDR": "192.168.1.50"}

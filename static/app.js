@@ -227,30 +227,78 @@
       setTimeout(() => { form.reset(); form.closest('dialog')?.close(); });
       return;
     }
-    // Κουμπί που κατεβάζει αρχείο με αναμονή (μαζικά PDF): ένδειξη φόρτωσης μέχρι να έρθει.
-    const dl = e.submitter?.dataset.fetch;
-    if (dl) {
+    // Μαζικά PDF: ετοιμάζονται στο παρασκήνιο, η σελίδα μένει ελεύθερη (βλ. watchPdf).
+    if (e.submitter && 'pdfJob' in e.submitter.dataset) {
       e.preventDefault();
-      const btn = e.submitter;
-      btn.classList.add('is-loading');
-      document.body.classList.add('is-busy');
-      fetch(btn.formAction, {method: 'POST', body: new FormData(form, btn)}).then(async r => {
+      const btn = e.submitter, body = new FormData(form, btn);
+      btn.disabled = true;  // όχι δεύτερη εργασία με διπλό κλικ
+      fetch(btn.formAction, {method: 'POST', body}).then(async r => {
         if (r.redirected) { location.href = r.url; return; }  // έληξε η σύνδεση ή άλλαξε η εταιρεία
         if (!r.ok) throw new Error(r.status === 422 ? await r.text() : 'Σφάλμα ' + r.status);
-        const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: dl});
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-        const n = +r.headers.get('X-Missing');
-        if (n) alert(`Δεν κατέβηκαν ${n} παραστατικά — δες το «ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt» μέσα στο ZIP.`);
-      }).catch(err => alert(err.message)).finally(() => {
-        btn.classList.remove('is-loading');
-        document.body.classList.remove('is-busy');
-      });
+        const {id} = await r.json();
+        document.querySelectorAll('.sel, [data-check-all]').forEach(c => { c.checked = false; });
+        pdfJobs([...pdfJobs(), id]);
+        watchPdf(id);
+      }).catch(err => alert(err.message)).finally(syncRequire);
       return;
     }
     if (e.submitter) e.submitter.classList.add('is-loading');
     document.body.classList.add('is-busy');
   });
+
+  // ---- Μαζικά PDF: πρόοδος και ειδοποίηση με link, σε όποια σελίδα κι αν βρίσκεται ο χρήστης ----
+  // Τα id μένουν στο localStorage μέχρι να κατέβει ή να κλείσει η ειδοποίηση.
+  function pdfJobs(ids) {
+    try {
+      if (ids) localStorage.setItem('pdfJobs', JSON.stringify(ids));
+      return JSON.parse(localStorage.getItem('pdfJobs')) || [];
+    } catch (_) { return ids || []; }
+  }
+  function watchPdf(id) {
+    let stack = document.querySelector('.flash-stack');
+    if (!stack) document.body.append(stack = Object.assign(document.createElement('div'), {className: 'flash-stack'}));
+    const box = Object.assign(document.createElement('div'), {className: 'flash ok'});
+    const text = document.createElement('span');
+    box.setAttribute('role', 'status');
+    text.textContent = '⏳ Ετοιμάζονται τα PDF…';
+    box.append(text);
+    stack.append(box);
+    const forget = () => pdfJobs(pdfJobs().filter(x => x !== id));
+    const finish = (msg, ok) => {
+      text.textContent = msg;
+      box.classList.replace('ok', ok ? 'ok' : 'error');
+      const x = Object.assign(document.createElement('button'), {type: 'button', className: 'flash-x', textContent: '×'});
+      x.setAttribute('aria-label', 'Κλείσιμο');
+      x.addEventListener('click', forget);
+      box.append(x);
+    };
+    (async function poll() {
+      let j;
+      try {
+        const r = await fetch('/documents/pdf/' + id);
+        if (r.redirected) { box.remove(); return; }  // έληξε η σύνδεση: ξανά μετά το login
+        if (r.status === 404) { forget(); finish('Τα PDF δεν ολοκληρώθηκαν (έγινε επανεκκίνηση της εφαρμογής). Ξαναδοκίμασε.', false); return; }
+        if (!r.ok) throw 0;
+        j = await r.json();
+      } catch (_) { setTimeout(poll, 5000); return; }  // στιγμιαία διακοπή δικτύου
+      if (!j.ready) {
+        text.textContent = `⏳ Ετοιμάζονται τα PDF: ${j.done} από ${j.total}`;
+        setTimeout(poll, 1500);
+        return;
+      }
+      const n = j.missing.length;
+      const miss = n ? ` Δεν κατέβηκαν ${n}: ${j.missing.slice(0, 5).join(' · ')}${n > 5 ? ' · …' : ''}` : '';
+      if (j.folder && j.saved) finish(`✔ Αποθηκεύτηκαν ${j.saved} PDF στον φάκελο ${j.folder}.${miss}`, true);
+      else if (j.url) {
+        finish(`✔ Έτοιμα ${j.saved} PDF. `, true);
+        const a = Object.assign(document.createElement('a'), {href: j.url, textContent: '⬇ Λήψη ZIP'});
+        a.addEventListener('click', () => { forget(); setTimeout(() => dismiss(box), 1500); });
+        text.append(a, miss);
+      } else finish(miss.trim() || 'Τα PDF δεν ετοιμάστηκαν. Ξαναδοκίμασε.', false);
+    })();
+  }
+  pdfJobs().forEach(watchPdf);
+
   // ---- Αριθμοί που «μετράνε» μέχρι την τιμή τους: data-num (ποσό €) / data-int (ακέραιος) ----
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !('samePage' in root.dataset)) {
     const money = new Intl.NumberFormat('el-GR', {minimumFractionDigits: 2, maximumFractionDigits: 2});

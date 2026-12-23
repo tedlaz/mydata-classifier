@@ -5,6 +5,7 @@ myDATA Expense Classifier - Flask UI
 
 import base64
 import calendar
+import functools
 import glob
 import json
 import os
@@ -2412,7 +2413,7 @@ def _provider_pdf(url: str) -> bytes:
     if pdf := linked(first.content.decode("utf-8", "replace"), first.url, seen):
         return pdf
     if not _find_browser():
-        return _html_pdf(url)
+        return _html_pdf(url, first)
     page, printed = _print_page(url)
     if pdf := linked(page, first.url, seen):
         return pdf
@@ -2420,10 +2421,11 @@ def _provider_pdf(url: str) -> bytes:
     return (_print_page(frames[0])[1] if printed and frames else b"") or printed
 
 
-def _printable(url: str) -> requests.Response | None:
-    """Σελίδα παρόχου χωρίς PDF, μόνο με κουμπί εκτύπωσης (Impact, eskap) → αυτό που τυπώνει το κουμπί."""
+def _printable(url: str, r: requests.Response | None = None) -> requests.Response | None:
+    """Σελίδα παρόχου χωρίς PDF, μόνο με κουμπί εκτύπωσης (Impact, eskap) → αυτό που τυπώνει το κουμπί.
+    r: η σελίδα, αν έχει ήδη κατέβει."""
     try:
-        r = requests.get(url, timeout=20)
+        r = r or requests.get(url, timeout=20)
         r.raise_for_status()
         own_page = _pdf_links(r.content.decode("utf-8", "replace"), r.url)[1]
         if own_page:
@@ -2437,14 +2439,22 @@ def _printable(url: str) -> requests.Response | None:
 _html_pdf_lock = threading.Lock()  # το Pango δεν είναι thread-safe
 
 
-def _html_pdf(url: str) -> bytes:
+@functools.lru_cache(maxsize=64)
+def _page_asset(url: str, day: date) -> tuple[str, bytes, str]:
+    """CSS/γραμματοσειρές παρόχου: ίδια σε κάθε παραστατικό, κατεβαίνουν μία φορά τη μέρα (ο μισός χρόνος του PDF)."""
+    r = requests.get(url, timeout=10)
+    r.raise_for_status()
+    return r.url, r.content, r.headers.get("Content-Type", "")
+
+
+def _html_pdf(url: str, page: requests.Response | None = None) -> bytes:
     """PDF από το HTML του παρόχου με WeasyPrint (μόνο στο Docker image)· κενό αν δεν γίνεται."""
     try:
         from weasyprint import CSS, HTML
-        from weasyprint.urls import URLFetcher
+        from weasyprint.urls import URLFetcher, URLFetcherResponse
     except (ImportError, OSError):  # Windows: τυπώνει ο Edge
         return b""
-    if not (r := _printable(url)):
+    if not (r := _printable(url, page)):
         return b""
     root = lxml_html.fromstring(r.content, parser=lxml_html.HTMLParser(encoding="utf-8"))
     for el in root.xpath("//script|//noscript"):
@@ -2459,12 +2469,20 @@ def _html_pdf(url: str) -> bytes:
         for link in root.xpath("//link"):
             if not re.search(r"fonts\.googleapis|bootstrap|/css/(theme|sideelise)", link.get("href") or ""):
                 link.drop_tree()
+
+    class Assets(URLFetcher):
+        def fetch(self, url, headers=None):
+            # Μόνο http(s): σελίδα παρόχου με file:// δεν διαβάζει αρχεία του server.
+            if not url.lower().startswith(("http://", "https://")):
+                return super().fetch(url, headers)
+            final, content, ctype = _page_asset(url, date.today())
+            return URLFetcherResponse(final, content, {"Content-Type": ctype})
+
     fit = "@page{size:A4;margin:10mm} html,body,#aadeView{min-width:0!important;margin:0!important;padding:0!important}"
     try:
         with _html_pdf_lock:
-            # Μόνο http(s): σελίδα παρόχου με file:// δεν διαβάζει αρχεία του server.
             return HTML(string=lxml_html.tostring(root, encoding="unicode"), base_url=r.url, media_type="print",
-                        url_fetcher=URLFetcher(allowed_protocols=("http", "https", "data"))).write_pdf(
+                        url_fetcher=Assets(allowed_protocols=("data",))).write_pdf(
                             stylesheets=[CSS(string=fit)])
     except Exception:
         app.logger.exception("WeasyPrint %s", r.url)
@@ -2527,28 +2545,60 @@ def _pdf_folder():
             if _is_same_machine() else None}
 
 
-@app.route("/documents/pdf", methods=["POST"])
-def documents_pdf():
-    """Τα επιλεγμένα παραστατικά σε PDF: to=folder → στον φάκελο που δόθηκε, αλλιώς → ένα ZIP."""
+# Μαζικά PDF που ετοιμάζονται ή περιμένουν λήψη: id → εργασία.
+# ponytail: στη μνήμη (μία διεργασία, βλ. Dockerfile)· επανεκκίνηση = ξανά από την αρχή, δίσκος αν ενοχλήσει.
+_pdf_jobs: dict[str, dict] = {}
+
+
+def _run_pdf_job(job: dict, files: dict[str, dict]) -> None:
     import io
     import zipfile
     from concurrent.futures import ThreadPoolExecutor
 
+    def fetch(row):
+        try:
+            url = _xml_links(_xml_tree(row.get("raw_xml"))).get("download")
+            return (_provider_pdf(url), "ο πάροχος δεν έδωσε PDF") if url else (b"", "δεν έχει URL λήψης")
+        except Exception:  # μια χαλασμένη σελίδα παρόχου δεν χαλάει τα υπόλοιπα
+            app.logger.exception("PDF %s", row["mark"])
+            return b"", "σφάλμα ανάγνωσης"
+
+    buf, missing = io.BytesIO(), job["missing"]
+    try:
+        with ThreadPoolExecutor(4) as pool, zipfile.ZipFile(buf, "w") as z:
+            for fn, (pdf, why) in zip(files, pool.map(fetch, files.values())):
+                if pdf and job["folder"]:
+                    try:
+                        with open(os.path.join(job["folder"], fn), "wb") as f:
+                            f.write(pdf)
+                    except OSError as e:
+                        pdf, why = b"", f"δεν γράφτηκε: {e.strerror}"
+                elif pdf:
+                    z.writestr(fn, pdf)
+                if not pdf:
+                    missing.append(f"{fn[:-4]} ({why})")
+                job["done"] += 1
+            if missing:
+                z.writestr("ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt", "\r\n".join(missing).encode("utf-8-sig"))
+        job["zip"] = buf.getvalue()
+    finally:
+        job["ready"] = True
+
+
+@app.route("/documents/pdf", methods=["POST"])
+def documents_pdf():
+    """Τα επιλεγμένα παραστατικά σε PDF, στο παρασκήνιο: to=folder → στον φάκελο που δόθηκε, αλλιώς → ένα ZIP.
+    Επιστρέφει την εργασία· το app.js ρωτά για την πρόοδό της και ειδοποιεί."""
     cid = _active_company_id()
     rows = [r for m in dict.fromkeys(request.form.getlist("marks")) if cid and (r := db.get_document(cid, m))]
-    to_folder = request.form.get("to") == "folder"
-    back = urlparse(request.referrer or "")
-    back = _safe_back(back.path + (f"?{back.query}" if back.query else "")) or url_for("invoices")
+    folder = ""
 
     def fail(msg):
-        if not to_folder:
-            return Response(msg, 422, mimetype="text/plain")
-        flash(msg, "error")
-        return redirect(back)
+        return Response(msg, 422, mimetype="text/plain")
 
     if not rows:
         return fail("Δεν επιλέχθηκε κανένα παραστατικό.")
-    if to_folder:
+    if request.form.get("to") == "folder":
         if not _is_same_machine():
             abort(403)
         folder = request.form.get("folder", "").strip().strip('"')  # «Αντιγραφή ως διαδρομή»: με εισαγωγικά
@@ -2568,44 +2618,31 @@ def documents_pdf():
             fn = f"{fn[:-4]} {r['mark']}.pdf"
         files[fn] = r
 
-    def fetch(row):
-        try:
-            url = _xml_links(_xml_tree(row.get("raw_xml"))).get("download")
-            return (_provider_pdf(url), "ο πάροχος δεν έδωσε PDF") if url else (b"", "δεν έχει URL λήψης")
-        except Exception:  # μια χαλασμένη σελίδα παρόχου δεν χαλάει τα υπόλοιπα
-            app.logger.exception("PDF %s", row["mark"])
-            return b"", "σφάλμα ανάγνωσης"
+    for old in list(_pdf_jobs)[:-4]:  # κρατιούνται τα 5 τελευταία ZIP
+        if _pdf_jobs[old]["ready"]:
+            _pdf_jobs.pop(old, None)
+    jid = secrets.token_urlsafe(12)
+    job = _pdf_jobs[jid] = {"total": len(files), "done": 0, "ready": False, "missing": [], "folder": folder, "zip": b""}
+    threading.Thread(target=_run_pdf_job, args=(job, files), daemon=True, name="pdf-job").start()
+    return jsonify(id=jid), 202
 
-    buf, missing = io.BytesIO(), []
-    with ThreadPoolExecutor(4) as pool, zipfile.ZipFile(buf, "w") as z:
-        for fn, (pdf, why) in zip(files, pool.map(fetch, files.values())):
-            if pdf and to_folder:
-                try:
-                    with open(os.path.join(folder, fn), "wb") as f:
-                        f.write(pdf)
-                except OSError as e:
-                    pdf, why = b"", f"δεν γράφτηκε: {e.strerror}"
-            elif pdf:
-                z.writestr(fn, pdf)
-            if not pdf:
-                missing.append(f"{fn[:-4]} ({why})")
-        if missing and not to_folder:
-            z.writestr("ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt", "\r\n".join(missing).encode("utf-8-sig"))
 
-    saved = len(files) - len(missing)
-    # Το flash ζει σε cookie (4KB): μόνο τα πρώτα.
-    note = f"Δεν κατέβηκαν {len(missing)}: " + " · ".join(missing[:8]) + (" · …" if len(missing) > 8 else "")
-    if not saved:
-        return fail(note)
-    if to_folder:
-        flash(f"✔ Αποθηκεύτηκαν {saved} PDF στον φάκελο {folder}.", "ok")
-        if missing:
-            flash(note, "error")
-        return redirect(back)
-    buf.seek(0)
-    resp = send_file(buf, mimetype="application/zip", as_attachment=True, download_name="parastatika.zip")
-    resp.headers["X-Missing"] = str(len(missing))
-    return resp
+@app.route("/documents/pdf/<jid>")
+def documents_pdf_status(jid):
+    job = _pdf_jobs.get(jid) or abort(404)
+    saved = job["done"] - len(job["missing"])
+    return jsonify(total=job["total"], done=job["done"], ready=job["ready"], saved=saved, missing=job["missing"],
+                   folder=job["folder"],
+                   url=url_for("documents_pdf_zip", jid=jid) if job["zip"] and saved and not job["folder"] else "")
+
+
+@app.route("/documents/pdf/<jid>/zip")
+def documents_pdf_zip(jid):
+    job = _pdf_jobs.get(jid) or abort(404)
+    if not job["zip"]:
+        abort(404)
+    return Response(job["zip"], mimetype="application/zip",
+                    headers={"Content-Disposition": 'attachment; filename="parastatika.zip"'})
 
 
 def _save_as_rule(cid: int, vat: str, patterns: dict, post_mode: int = 0) -> None:
