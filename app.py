@@ -2378,7 +2378,8 @@ def _pdf_links(page: str, base: str) -> tuple[list[str], list[str]]:
 
 def _provider_pdf(url: str) -> bytes:
     """Το παραστατικό σε PDF, όποιος κι αν είναι ο πάροχος· κενό αν δεν γίνεται:
-    1. το URL είναι ήδη PDF, 2. η σελίδα έχει μέσα της το PDF, 3. εκτύπωση της σελίδας."""
+    1. το URL είναι ήδη PDF, 2. η σελίδα έχει μέσα της το PDF, 3. εκτύπωση της σελίδας με Edge/Chrome,
+    4. χωρίς browser (Docker): μετατροπή του HTML της σελίδας."""
     http = requests.Session()  # κάποιοι πάροχοι δίνουν το PDF μόνο με το cookie της σελίδας
 
     def get(u):
@@ -2410,6 +2411,8 @@ def _provider_pdf(url: str) -> bytes:
     frames: list[str] = []
     if pdf := linked(first.content.decode("utf-8", "replace"), first.url, seen):
         return pdf
+    if not _find_browser():
+        return _html_pdf(url)
     page, printed = _print_page(url)
     if pdf := linked(page, first.url, seen):
         return pdf
@@ -2417,10 +2420,8 @@ def _provider_pdf(url: str) -> bytes:
     return (_print_page(frames[0])[1] if printed and frames else b"") or printed
 
 
-def _print_dialog(url: str) -> Response | None:
-    """Πάροχος χωρίς PDF, μόνο με κουμπί εκτύπωσης (Impact, eskap), και server χωρίς browser: η σελίδα του,
-    με το παράθυρο εκτύπωσης να ανοίγει μόνο του. Το CSP αφήνει να τρέξει μόνο το δικό μας script και
-    απομονώνει τη σελίδα (sandbox) από τη συνεδρία της εφαρμογής."""
+def _printable(url: str) -> requests.Response | None:
+    """Σελίδα παρόχου χωρίς PDF, μόνο με κουμπί εκτύπωσης (Impact, eskap) → αυτό που τυπώνει το κουμπί."""
     try:
         r = requests.get(url, timeout=20)
         r.raise_for_status()
@@ -2430,8 +2431,53 @@ def _print_dialog(url: str) -> Response | None:
             r.raise_for_status()
     except requests.RequestException:
         return None
-    head = re.search(rb"<head[^>]*>", r.content, re.I)
-    if not head or not (own_page or b"window.print()" in r.content):
+    return r if own_page or b"window.print()" in r.content else None
+
+
+_html_pdf_lock = threading.Lock()  # το Pango δεν είναι thread-safe
+
+
+def _html_pdf(url: str) -> bytes:
+    """PDF από το HTML του παρόχου με WeasyPrint (μόνο στο Docker image)· κενό αν δεν γίνεται."""
+    try:
+        from weasyprint import CSS, HTML
+        from weasyprint.urls import URLFetcher
+    except (ImportError, OSError):  # Windows: τυπώνει ο Edge
+        return b""
+    if not (r := _printable(url)):
+        return b""
+    root = lxml_html.fromstring(r.content, parser=lxml_html.HTMLParser(encoding="utf-8"))
+    for el in root.xpath("//script|//noscript"):
+        el.drop_tree()
+    body = root.find("body")
+    # Χωρίς ΜΑΡΚ το περιεχόμενο φορτώνεται με JavaScript, που εδώ δεν τρέχει: όχι κενό PDF για παραστατικό.
+    if body is None or not re.search(r"(?<!\d)\d{15}(?!\d)", body.text_content()):
+        return b""
+    # Impact: μόνο το παραστατικό, χωρίς τα πλαίσια και τα CSS εικονιδίων/επεξεργαστή γύρω του (30" → 5").
+    if view := root.xpath("//div[@id='aadeView']"):
+        body[:] = [*root.xpath("//body//style"), view[0]]
+        for link in root.xpath("//link"):
+            if not re.search(r"fonts\.googleapis|bootstrap|/css/(theme|sideelise)", link.get("href") or ""):
+                link.drop_tree()
+    fit = "@page{size:A4;margin:10mm} html,body,#aadeView{min-width:0!important;margin:0!important;padding:0!important}"
+    try:
+        with _html_pdf_lock:
+            # Μόνο http(s): σελίδα παρόχου με file:// δεν διαβάζει αρχεία του server.
+            return HTML(string=lxml_html.tostring(root, encoding="unicode"), base_url=r.url, media_type="print",
+                        url_fetcher=URLFetcher(allowed_protocols=("http", "https", "data"))).write_pdf(
+                            stylesheets=[CSS(string=fit)])
+    except Exception:
+        app.logger.exception("WeasyPrint %s", r.url)
+        return b""
+
+
+def _print_dialog(url: str) -> Response | None:
+    """Ό,τι έχει μόνο κουμπί εκτύπωσης και δεν έγινε PDF στον server: η σελίδα του παρόχου,
+    με το παράθυρο εκτύπωσης να ανοίγει μόνο του. Το CSP αφήνει να τρέξει μόνο το δικό μας script και
+    απομονώνει τη σελίδα (sandbox) από τη συνεδρία της εφαρμογής."""
+    r = _printable(url)
+    head = re.search(rb"<head[^>]*>", r.content, re.I) if r else None
+    if not head:
         return None
     own = re.search(rb"""<base[^>]*href=["']([^"']*)""", r.content, re.I)
     base = urljoin(r.url, own[1].decode("utf-8", "replace") if own else "")

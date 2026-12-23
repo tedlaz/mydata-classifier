@@ -21,6 +21,9 @@ WORKDIR /app
 
 # Αντιγραφή μόνο των εγκατεστημένων πακέτων από το builder (χωρίς build tools)
 COPY --from=builder /install /usr/local
+# WeasyPrint: PDF από το HTML παρόχων χωρίς δικό τους PDF (Impact, eskap). Αν λείπει κάτι, σταματά το build.
+RUN apk add --no-cache pango harfbuzz-subset fontconfig font-liberation && fc-cache -f \
+    && python -c "from weasyprint import HTML; assert HTML(string='Δοκιμή').write_pdf().startswith(b'%PDF')"
 
 # Ο κώδικας της εφαρμογής (μόνο ό,τι χρειάζεται - δες .dockerignore)
 COPY app.py wsgi.py auth.py db.py mcp_server.py ensure_env.py mydata_client.py aade_form.py classifications.py vies.py gsis.py vat_return.py pyproject.toml ./

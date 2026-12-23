@@ -31,6 +31,8 @@ PAGES = {
                         '<a href="javascript:window.print()">Εκτύπωση</a></body></html>',
     f"/eskap/{ID}": """<button onclick="printPage('/print.php?code=5DB6')">Εκτύπωση</button>""",
     "/print.php?code=5DB6": "<html><head></head><body>" + "<p style='break-after:page'>only-invoice</p>" * 3,
+    f"/static/{ID}": '<html><head></head><body><a href="javascript:window.print()">Εκτύπωση</a>Μ.ΑΡ.Κ. 400016485866107'
+                     '<img src="file:///secret.png"></body></html>',
     "/terms.pdf": b"%PDF-terms",
     f"/js/{ID}": JS % f'<a href="/get/{ID}">PDF</a>',
     f"/plain/{ID}": JS % '<h1>Invoice 777</h1><a href="/terms.pdf">Terms</a>',
@@ -79,6 +81,13 @@ for mark, path in (("1", "direct"), ("2", "plain"), ("3", "printonly"), ("4", "e
         "raw_xml": f"<invoice><downloadingInvoiceUrl>{base}/{path}/{ID}</downloadingInvoiceUrl></invoice>"}, "classified")
 A._find_browser = lambda: None
 c = A.app.test_client()
+assert A._html_pdf(f"{base}/printonly/{ID}") == b"", "σελίδα χωρίς ΜΑΡΚ (θέλει JavaScript): όχι κενό PDF"
+try:
+    import weasyprint  # noqa: F401  # μόνο στο Docker image
+except (ImportError, OSError):
+    assert A._provider_pdf(f"{base}/static/{ID}") == b""
+else:
+    assert A._provider_pdf(f"{base}/static/{ID}").startswith(b"%PDF"), "PDF από το HTML, χωρίς browser"
 r = c.get("/document/1/pdf")
 assert r.mimetype == "application/pdf" and r.data == b"%PDF-direct"
 r = c.get("/document/2/pdf")
