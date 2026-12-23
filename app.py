@@ -17,6 +17,8 @@ import sys
 import textwrap
 import shutil
 import sqlite3
+import subprocess
+import tempfile
 import threading
 import time
 import tomllib
@@ -26,7 +28,7 @@ from collections import Counter  # noqa
 from contextlib import contextmanager
 from types import SimpleNamespace
 from datetime import date, datetime, timedelta
-from urllib.parse import parse_qsl, quote, urlparse
+from urllib.parse import parse_qsl, quote, unquote, urljoin, urlparse
 
 from werkzeug.datastructures import MultiDict
 from zoneinfo import ZoneInfo
@@ -49,6 +51,7 @@ from flask import (
     session,
     url_for,
 )
+from lxml import html as lxml_html
 from markupsafe import Markup
 
 import aade_form
@@ -2310,23 +2313,152 @@ def document_xml(mark):
                     headers={"Content-Disposition": f'attachment; filename="{mark}.xml"'})
 
 
+def _find_browser() -> str | None:
+    """Edge/Chrome/Chromium του συστήματος (τα Windows έχουν πάντα Edge), για εκτύπωση σελίδας σε PDF."""
+    for name in ("msedge", "chrome", "google-chrome", "chromium", "chromium-browser"):
+        if exe := shutil.which(name):
+            return exe
+    for base in filter(None, map(os.getenv, ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"))):
+        for sub in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
+            if os.path.isfile(exe := os.path.join(base, sub)):
+                return exe
+    return None
+
+
+def _print_page(url: str) -> tuple[str, bytes]:
+    """Ανοίγει τη σελίδα σε browser χωρίς παράθυρο → (HTML αφού τρέξει η JavaScript, εκτύπωσή της σε PDF)."""
+    exe = _find_browser()
+    if not exe:
+        return "", b""
+    # Προσωρινό προφίλ: χωρίς αυτό ο ήδη ανοιχτός browser του χρήστη αναλαμβάνει το URL και δεν βγαίνει PDF.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        out = os.path.join(tmp, "page.pdf")
+        try:
+            r = subprocess.run(
+                [exe, "--headless", "--disable-gpu", "--no-first-run", "--disable-sync", "--disable-extensions",
+                 f"--user-data-dir={os.path.join(tmp, 'profile')}", "--virtual-time-budget=15000",
+                 "--no-pdf-header-footer", "--dump-dom", f"--print-to-pdf={out}", url],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+            with open(out, "rb") as f:
+                return r.stdout.decode("utf-8", "replace"), f.read()
+        except (OSError, subprocess.TimeoutExpired):
+            return "", b""
+
+
+def _pdf_links(page: str, base: str) -> tuple[list[str], list[str]]:
+    """Πιθανά URL του παραστατικού μέσα στη σελίδα του παρόχου → (όλα, όσα είναι σελίδες μόνο με το παραστατικό).
+    Κρατά ό,τι είναι ενσωματωμένο (iframe/embed/object) και συνδέσμους που περιέχουν κάποιο αναγνωριστικό του
+    αρχικού URL — ώστε ένα «όροι-χρήσης.pdf» να μην περάσει ποτέ για το παραστατικό."""
+    if not page.strip():
+        return [], []
+    ids = [t.lower() for t in re.findall(r"[A-Za-z0-9-]{8,}", unquote(base.split("://", 1)[-1].partition("/")[2]))
+           if any(ch.isdigit() for ch in t)]
+    root = lxml_html.fromstring(page.encode(), parser=lxml_html.HTMLParser(encoding="utf-8"))
+    tag = root.find(".//base[@href]")  # <base href>: αλλάζει το πού δείχνουν οι σχετικοί σύνδεσμοι
+    rel = urljoin(base, tag.get("href")) if tag is not None else base
+
+    def clean(values):
+        urls = (urljoin(rel, v.strip()) for v in values if v)
+        return [u for u in dict.fromkeys(urls) if u.startswith(("https://", "http://")) and u != base]
+
+    def own(urls):
+        return [u for u in urls if any(t in unquote(u).lower() for t in ids)]
+
+    embedded = clean(el.get("src") or el.get("data") for el in root.iter("iframe", "embed", "object"))
+    links = own(clean(el.get("href") for el in root.iter("a")))
+    # Pegasus: το κουμπί PDF δεν είναι σύνδεσμος αλλά onclick="invoice_print_pdf('<υπογραφή>', 'el')".
+    links += clean(f"pegasus/einv07/invoice_print_pdf.php?auth_code={m[1]}&lang=el" for el in root.iter("button")
+                   if (m := re.match(r"invoice_print_pdf\('(\w+)'", el.get("onclick") or "")))
+    # eskap: το κουμπί τυπώνει ξεχωριστή σελίδα, onclick="printPage('/invoice_print.php?…')".
+    printable = clean(m[1] for el in root.iter("button")
+                      if (m := re.match(r"printPage\('([^']+)'", el.get("onclick") or "")))
+    return (list(dict.fromkeys(embedded + links))[:6],
+            printable + own(clean(el.get("src") for el in root.iter("iframe"))))
+
+
+def _provider_pdf(url: str) -> bytes:
+    """Το παραστατικό σε PDF, όποιος κι αν είναι ο πάροχος· κενό αν δεν γίνεται:
+    1. το URL είναι ήδη PDF, 2. η σελίδα έχει μέσα της το PDF, 3. εκτύπωση της σελίδας."""
+    http = requests.Session()  # κάποιοι πάροχοι δίνουν το PDF μόνο με το cookie της σελίδας
+
+    def get(u):
+        try:
+            r = http.get(u, timeout=20)
+            r.raise_for_status()
+            return r
+        except (requests.RequestException, ValueError):
+            return None
+
+    def linked(page, base, seen):
+        urls, own_frames = _pdf_links(page, base)
+        frames.extend(own_frames)
+        for u in urls:
+            if u not in seen:
+                seen.add(u)
+                if (r := get(u)) and r.content.startswith(b"%PDF"):
+                    return r.content
+        return b""
+
+    first = get(url)
+    if not first:  # σφάλμα παρόχου: να μην τυπωθεί η σελίδα λάθους ως παραστατικό
+        return b""
+    if first.content.startswith(b"%PDF"):
+        return first.content
+    if "html" not in first.headers.get("Content-Type", "").lower():
+        return b""
+    seen: set[str] = set()
+    frames: list[str] = []
+    if pdf := linked(first.content.decode("utf-8", "replace"), first.url, seen):
+        return pdf
+    page, printed = _print_page(url)
+    if pdf := linked(page, first.url, seen):
+        return pdf
+    # Παραστατικό σε πλαίσιο με κύλιση: η εκτύπωση της σελίδας θα το έκοβε — τυπώνεται το ίδιο το πλαίσιο.
+    return (_print_page(frames[0])[1] if printed and frames else b"") or printed
+
+
+def _print_dialog(url: str) -> Response | None:
+    """Πάροχος χωρίς PDF, μόνο με κουμπί εκτύπωσης (Impact, eskap), και server χωρίς browser: η σελίδα του,
+    με το παράθυρο εκτύπωσης να ανοίγει μόνο του. Το CSP αφήνει να τρέξει μόνο το δικό μας script και
+    απομονώνει τη σελίδα (sandbox) από τη συνεδρία της εφαρμογής."""
+    try:
+        r = requests.get(url, timeout=20)
+        r.raise_for_status()
+        own_page = _pdf_links(r.content.decode("utf-8", "replace"), r.url)[1]
+        if own_page:
+            r = requests.get(own_page[0], timeout=20)
+            r.raise_for_status()
+    except requests.RequestException:
+        return None
+    head = re.search(rb"<head[^>]*>", r.content, re.I)
+    if not head or not (own_page or b"window.print()" in r.content):
+        return None
+    own = re.search(rb"""<base[^>]*href=["']([^"']*)""", r.content, re.I)
+    base = urljoin(r.url, own[1].decode("utf-8", "replace") if own else "")
+    nonce = secrets.token_urlsafe(16)
+    inject = (Markup('<base href="{}"><script nonce="{}">addEventListener("load", () => print())</script>')
+              .format(base, nonce)).encode()
+    # Ο Impact δίνει τα CSS του σε ξένη σελίδα μόνο με CORS· χωρίς αυτά τυπώνονται και τα μενού της σελίδας.
+    rest = re.sub(rb"<link\s", b'<link crossorigin="anonymous" ', r.content[head.end():], flags=re.I)
+    return Response(r.content[:head.end()] + inject + rest,
+                    content_type=r.headers.get("Content-Type", "text/html; charset=utf-8"),
+                    headers={"Content-Security-Policy": "sandbox allow-scripts allow-modals allow-popups; "
+                                                        f"script-src 'nonce-{nonce}'; object-src 'none'"})
+
+
 @app.route("/document/<mark>/pdf")
 def document_pdf(mark):
-    """Το URL λήψης του παραστατικού: αν είναι PDF, προβολή στον browser (ο πάροχος το στέλνει
-    συνήθως ως attachment)· αλλιώς ανακατεύθυνση στο αρχικό URL."""
+    """Το παραστατικό του παρόχου σε PDF, με προβολή στον browser· αν δεν γίνεται, η σελίδα του παρόχου
+    (με έτοιμο το παράθυρο εκτύπωσης, όπου ο πάροχος έχει μόνο αυτό)."""
     cid = _active_company_id()
     row = db.get_document(cid, mark) if cid else None
     url = _xml_links(_xml_tree(row.get("raw_xml"))).get("download") if row else None
     if not url:
         return redirect(url_for("document", mark=mark))
-    try:
-        r = requests.get(url, timeout=20)
-        r.raise_for_status()
-    except requests.RequestException:
-        return redirect(url)
-    if not r.content.startswith(b"%PDF"):
-        return redirect(url)
-    return Response(r.content, mimetype="application/pdf",
+    pdf = _provider_pdf(url)
+    if not pdf:
+        return _print_dialog(url) or redirect(url)
+    return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{mark}.pdf"'})
 
 
