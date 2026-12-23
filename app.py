@@ -2401,9 +2401,10 @@ def _provider_pdf(url: str) -> bytes:
                     return r.content
         return b""
 
-    # Parochos: το link του «Save → PDF». Όχι μέσω της σελίδας: είναι άδεια (Blazor) και σε πολλά αιτήματα
+    # Parochos, Epsilon Digital: το link του «Save → PDF». Όχι μέσω της σελίδας: είναι άδεια (Blazor) και σε πολλά αιτήματα
     # απαντά με σελίδα λάθους (200), που θα τυπωνόταν ως παραστατικό.
-    viewer = re.search(r"/DocViewer/([0-9a-f-]{36})(?![^/?#])", url, re.I)
+    # Στο XML το link είναι /fd/<id χωρίς παύλες>:3 και ανακατευθύνει στο /DocViewer/<id>.
+    viewer = re.search(r"/(?:DocViewer|fd)/([0-9a-f-]{32,36})(?![^/?#:])", url, re.I)
     if viewer:
         url = urljoin(url, f"/filedocument/getfile?fileType=2&documentId={viewer[1]}")
     first = get(url)

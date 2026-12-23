@@ -37,6 +37,7 @@ PAGES = {
     "/terms.pdf": b"%PDF-terms",
     "/filedocument/getfile?fileType=2&documentId=00000000-70cb-4866-6498-08df3abade55": "<body>too many requests</body>",
     "/filedocument/getfile?fileType=2&documentId=9b15b38f-70cb-4866-6498-08df3abade55": b"%PDF-parochos",
+    "/filedocument/getfile?fileType=2&documentId=9b15b38f70cb4866649808df3abade55": b"%PDF-parochos-fd",
     f"/blank/{ID}": "<body></body>",
     f"/js/{ID}": JS % f'<a href="/get/{ID}">PDF</a>',
     f"/plain/{ID}": JS % '<h1>Invoice 777</h1><a href="/terms.pdf">Terms</a>',
@@ -67,6 +68,7 @@ two = "08b4a4cc-7208-46c5-8ae7-cd65ae7679be_bd9fhl8"
 assert A._provider_pdf(f"{base}/two/{two}") == b"%PDF-two-ids", "δύο αναγνωριστικά ενωμένα με _"
 assert A._provider_pdf(f"{base}/pegasus/{ID}") == b"%PDF-pegasus"
 assert A._provider_pdf(f"{base}/DocViewer/9b15b38f-70cb-4866-6498-08df3abade55") == b"%PDF-parochos"
+assert A._provider_pdf(f"{base}/fd/9b15b38f70cb4866649808df3abade55:3") == b"%PDF-parochos-fd", "η μορφή του XML"
 assert A._provider_pdf(f"{base}/DocViewer/00000000-70cb-4866-6498-08df3abade55") == b"", "σελίδα λάθους ≠ παραστατικό"
 assert A._provider_pdf(f"{base}/missing/{ID}") == b"", "σελίδα σφάλματος δεν γίνεται PDF"
 if A._find_browser():
