@@ -2401,12 +2401,17 @@ def _provider_pdf(url: str) -> bytes:
                     return r.content
         return b""
 
+    # Parochos: το link του «Save → PDF». Όχι μέσω της σελίδας: είναι άδεια (Blazor) και σε πολλά αιτήματα
+    # απαντά με σελίδα λάθους (200), που θα τυπωνόταν ως παραστατικό.
+    viewer = re.search(r"/DocViewer/([0-9a-f-]{36})(?![^/?#])", url, re.I)
+    if viewer:
+        url = urljoin(url, f"/filedocument/getfile?fileType=2&documentId={viewer[1]}")
     first = get(url)
     if not first:  # σφάλμα παρόχου: να μην τυπωθεί η σελίδα λάθους ως παραστατικό
         return b""
     if first.content.startswith(b"%PDF"):
         return first.content
-    if "html" not in first.headers.get("Content-Type", "").lower():
+    if viewer or "html" not in first.headers.get("Content-Type", "").lower():
         return b""
     seen: set[str] = set()
     frames: list[str] = []
@@ -2417,6 +2422,8 @@ def _provider_pdf(url: str) -> bytes:
     page, printed = _print_page(url)
     if pdf := linked(page, first.url, seen):
         return pdf
+    if not re.search(rb"/Font\b|/Image\b", printed):  # λευκή σελίδα: δεν πρόλαβε να φορτώσει
+        return b""
     # Παραστατικό σε πλαίσιο με κύλιση: η εκτύπωση της σελίδας θα το έκοβε — τυπώνεται το ίδιο το πλαίσιο.
     return (_print_page(frames[0])[1] if printed and frames else b"") or printed
 
