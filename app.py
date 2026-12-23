@@ -2462,6 +2462,106 @@ def document_pdf(mark):
                     headers={"Content-Disposition": f'inline; filename="{mark}.pdf"'})
 
 
+def _pdf_filename(row: dict, name: str | None) -> str:
+    """«2026-12-07 ΕΠΩΝΥΜΙΑ 123456789 ΔΑ-2890.pdf» — «-» αντί για «:» και ό,τι άλλο απαγορεύουν τα Windows."""
+    number = "-".join(filter(None, (row.get("series"), row.get("aa")))) or row["mark"]
+    parts = ((row.get("issue_date") or "")[:10], (name or "")[:100], row.get("counterparty_vat"), number[:60])
+    text = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "-", " ".join(filter(None, parts)))
+    return " ".join(text.split()) + ".pdf"
+
+
+def _is_same_machine() -> bool:
+    """Ο browser τρέχει στον υπολογιστή του server; Μόνο τότε «τοπικός φάκελος» σημαίνει το ίδιο και για τους δύο."""
+    return request.remote_addr in ("127.0.0.1", "::1") and not request.headers.get("X-Forwarded-For")
+
+
+@app.context_processor
+def _pdf_folder():
+    return {"pdf_folder": lambda: (db.get_setting("pdf_folder") or os.path.join(os.path.expanduser("~"), "Downloads"))
+            if _is_same_machine() else None}
+
+
+@app.route("/documents/pdf", methods=["POST"])
+def documents_pdf():
+    """Τα επιλεγμένα παραστατικά σε PDF: to=folder → στον φάκελο που δόθηκε, αλλιώς → ένα ZIP."""
+    import io
+    import zipfile
+    from concurrent.futures import ThreadPoolExecutor
+
+    cid = _active_company_id()
+    rows = [r for m in dict.fromkeys(request.form.getlist("marks")) if cid and (r := db.get_document(cid, m))]
+    to_folder = request.form.get("to") == "folder"
+    back = urlparse(request.referrer or "")
+    back = _safe_back(back.path + (f"?{back.query}" if back.query else "")) or url_for("invoices")
+
+    def fail(msg):
+        if not to_folder:
+            return Response(msg, 422, mimetype="text/plain")
+        flash(msg, "error")
+        return redirect(back)
+
+    if not rows:
+        return fail("Δεν επιλέχθηκε κανένα παραστατικό.")
+    if to_folder:
+        if not _is_same_machine():
+            abort(403)
+        folder = request.form.get("folder", "").strip().strip('"')  # «Αντιγραφή ως διαδρομή»: με εισαγωγικά
+        if not os.path.isabs(folder):
+            return fail(r"Δώσε ολόκληρη τη διαδρομή του φακέλου, π.χ. C:\Παραστατικά.")
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError as e:
+            return fail(f"Ο φάκελος {folder} δεν ανοίγει: {e.strerror}")
+        db.set_setting("pdf_folder", folder)
+
+    names = db.load_names()
+    files: dict[str, dict] = {}
+    for r in rows:
+        fn = _pdf_filename(r, names.get(r["counterparty_vat"]))
+        if fn.lower() in map(str.lower, files):  # ίδια σειρά/αριθμός σε άλλον τύπο παραστατικού
+            fn = f"{fn[:-4]} {r['mark']}.pdf"
+        files[fn] = r
+
+    def fetch(row):
+        try:
+            url = _xml_links(_xml_tree(row.get("raw_xml"))).get("download")
+            return (_provider_pdf(url), "ο πάροχος δεν έδωσε PDF") if url else (b"", "δεν έχει URL λήψης")
+        except Exception:  # μια χαλασμένη σελίδα παρόχου δεν χαλάει τα υπόλοιπα
+            app.logger.exception("PDF %s", row["mark"])
+            return b"", "σφάλμα ανάγνωσης"
+
+    buf, missing = io.BytesIO(), []
+    with ThreadPoolExecutor(4) as pool, zipfile.ZipFile(buf, "w") as z:
+        for fn, (pdf, why) in zip(files, pool.map(fetch, files.values())):
+            if pdf and to_folder:
+                try:
+                    with open(os.path.join(folder, fn), "wb") as f:
+                        f.write(pdf)
+                except OSError as e:
+                    pdf, why = b"", f"δεν γράφτηκε: {e.strerror}"
+            elif pdf:
+                z.writestr(fn, pdf)
+            if not pdf:
+                missing.append(f"{fn[:-4]} ({why})")
+        if missing and not to_folder:
+            z.writestr("ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt", "\r\n".join(missing).encode("utf-8-sig"))
+
+    saved = len(files) - len(missing)
+    # Το flash ζει σε cookie (4KB): μόνο τα πρώτα.
+    note = f"Δεν κατέβηκαν {len(missing)}: " + " · ".join(missing[:8]) + (" · …" if len(missing) > 8 else "")
+    if not saved:
+        return fail(note)
+    if to_folder:
+        flash(f"✔ Αποθηκεύτηκαν {saved} PDF στον φάκελο {folder}.", "ok")
+        if missing:
+            flash(note, "error")
+        return redirect(back)
+    buf.seek(0)
+    resp = send_file(buf, mimetype="application/zip", as_attachment=True, download_name="parastatika.zip")
+    resp.headers["X-Missing"] = str(len(missing))
+    return resp
+
+
 def _save_as_rule(cid: int, vat: str, patterns: dict, post_mode: int = 0) -> None:
     """Προτάσεις ανά κατηγορία ΦΠΑ + βασική (η πρώτη χωρίς τύπο) + τρόπος για τον προμηθευτή. Από
     παραστατικό νέου τύπου (κλειδιά «τύπος|…») η βασική των άλλων τύπων μένει ως έχει."""

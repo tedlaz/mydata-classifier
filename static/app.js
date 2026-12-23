@@ -227,6 +227,27 @@
       setTimeout(() => { form.reset(); form.closest('dialog')?.close(); });
       return;
     }
+    // Κουμπί που κατεβάζει αρχείο με αναμονή (μαζικά PDF): ένδειξη φόρτωσης μέχρι να έρθει.
+    const dl = e.submitter?.dataset.fetch;
+    if (dl) {
+      e.preventDefault();
+      const btn = e.submitter;
+      btn.classList.add('is-loading');
+      document.body.classList.add('is-busy');
+      fetch(btn.formAction, {method: 'POST', body: new FormData(form, btn)}).then(async r => {
+        if (r.redirected) { location.href = r.url; return; }  // έληξε η σύνδεση ή άλλαξε η εταιρεία
+        if (!r.ok) throw new Error(r.status === 422 ? await r.text() : 'Σφάλμα ' + r.status);
+        const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(await r.blob()), download: dl});
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        const n = +r.headers.get('X-Missing');
+        if (n) alert(`Δεν κατέβηκαν ${n} παραστατικά — δες το «ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt» μέσα στο ZIP.`);
+      }).catch(err => alert(err.message)).finally(() => {
+        btn.classList.remove('is-loading');
+        document.body.classList.remove('is-busy');
+      });
+      return;
+    }
     if (e.submitter) e.submitter.classList.add('is-loading');
     document.body.classList.add('is-busy');
   });

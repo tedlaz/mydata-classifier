@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, cls_chips, issuer_name, type_badge, sort_link, status_tabs, empty_state, pager, filter_form, filter_input, filter_types with context %}
+{% from "_macros.html" import icon, cls_chips, issuer_name, type_badge, sort_link, status_tabs, empty_state, pager, pdf_bar, filter_form, filter_input, filter_types with context %}
 {% from "_ledger_hero.html" import ledger_hero with context %}
 {# Μία στήλη χαρακτηρισμού στη λίστα: μία τιμή ανά χαρακτηρισμό, ευθυγραμμισμένες μεταξύ στηλών. #}
 {% macro cls_stack(rows, key, labels, label, flags=[]) -%}
@@ -46,14 +46,13 @@
   {% else %}
 
   {# Το wrapper form εξαρτάται από την καρτέλα: bulk χαρακτηρισμός (αχαρακτήριστα),
-     αποστολή (χαρακτηρισμένα), ενημέρωση (απεσταλμένα). #}
-  {% set selectable = view in ('unclassified', 'classified') %}
-  <form method="post" action="{{ url_for('bulk_classify') if view == 'unclassified' else url_for('send') }}">
+     αποστολή (χαρακτηρισμένα), PDF (υπόλοιπα). #}
+  <form method="post" action="{{ url_for('bulk_classify') if view == 'unclassified' else url_for('send') if view == 'classified' else url_for('documents_pdf') }}">
     <div class="table-wrap {{ 'table-wrap--wide' if view == 'sent' else 'tw-books' }}">
     <table class="ledger">
       <thead>
         <tr>
-          {% if selectable %}<th class="col-check"><input type="checkbox" data-check-all=".sel" aria-label="Επιλογή όλων"></th>{% endif %}
+          <th class="col-check"><input type="checkbox" data-check-all=".sel" aria-label="Επιλογή όλων"></th>
           <th>{{ sort_link('invoices', q, 'date', 'Ημ/νία') }}</th>
           <th>{{ sort_link('invoices', q, 'name', 'Εκδότης') }}</th>
           {% if view == 'sent' %}<th>{{ sort_link('invoices', q, 'type', 'Τύπος') }} / {{ sort_link('invoices', q, 'series', 'Σειρά-ΑΑ') }}</th>
@@ -64,7 +63,7 @@
           <th></th>
         </tr>
         <tr class="filter-row">
-          {% if selectable %}<th></th>{% endif %}
+          <th></th>
           {{ filter_input('date', '2026-03', 'Ημ/νία (π.χ. 2026-03 ή 2026-03:2026-05)') }}
           {{ filter_input('issuer', 'Εκδότης/ΑΦΜ', 'Εκδότης / ΑΦΜ') }}
           {{ filter_types() }}
@@ -86,13 +85,11 @@
         {% for inv in invoices %}
         {% set rule = rules.get(inv.issuer_vat or '') %}
         <tr class="{{ 'is-credit' if inv.invoice_type in credit_types }}" data-href="{{ url_for('document', mark=inv.mark, back=request.full_path) }}" tabindex="0">
-          {% if selectable %}
           <td class="row-head" data-label="">
             <div class="row-sel">
               <input type="checkbox" class="sel" name="marks" value="{{ inv.mark }}" aria-label="Επιλογή {{ inv.mark }}">
             </div>
           </td>
-          {% endif %}
           <td data-label="Ημ/νία" class="doc-date">{{ '/'.join(inv.issue_date[:10].split('-')[::-1]) if inv.issue_date else "—" }}{% if inv.late and view == 'unclassified' %}<span class="pill" title="Ανέβηκε στο myDATA μετά τον μήνα έκδοσης">⏰ εκπρόθεσμο</span>{% endif %}</td>
           <td data-label="Εκδότης">
             <span class="issuer" data-vat="{{ inv.issuer_vat or '' }}">
@@ -223,6 +220,7 @@
               data-confirm="Ο τελευταίος (μη απεσταλμένος) χαρακτηρισμός των επιλεγμένων θα ακυρωθεί: όσα είχαν ήδη σταλεί γυρίζουν στον προηγούμενο χαρακτηρισμό τους, τα υπόλοιπα στα αχαρακτήριστα. Οι «Νέες εγγραφές» δεν επηρεάζονται. Συνέχεια;">↩ Ακύρωση τελευταίου χαρακτηρισμού</button>
     </div>
     {% endif %}
+    {{ pdf_bar() }}
   </form>
 
   {% endif %}

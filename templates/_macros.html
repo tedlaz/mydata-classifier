@@ -149,6 +149,20 @@
 {% endif %}
 {%- endmacro %}
 
+{# Μαζικά PDF των επιλεγμένων (.sel): σε φάκελο όταν ο browser είναι στον υπολογιστή του server, αλλιώς ZIP. #}
+{% macro pdf_bar() -%}
+{% set folder = pdf_folder() %}
+<div class="btn-row">
+  {% if folder %}
+  {# Enter: αποθήκευση των PDF, όχι το πρώτο κουμπί της φόρμας (π.χ. διαγραφή). #}
+  <input name="folder" value="{{ folder }}" aria-label="Φάκελος για τα PDF" title="Φάκελος για τα PDF" style="flex:0 1 360px;width:auto"
+         onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.click()}">
+  <button type="submit" formaction="{{ url_for('documents_pdf') }}" name="to" value="folder" class="btn-ghost" data-require=".sel">📁 PDF επιλεγμένων στον φάκελο</button>
+  {% endif %}
+  <button type="submit" formaction="{{ url_for('documents_pdf') }}" name="to" value="zip" class="btn-ghost" data-require=".sel" data-fetch="parastatika.zip">⬇ PDF επιλεγμένων σε ZIP</button>
+</div>
+{%- endmacro %}
+
 {# Κάρτες ΦΠΑ ανά περίοδο της εταιρείας (από το _yearly_vat_periods): μήνας ή τρίμηνο. #}
 {% macro vat_tiles(vat_periods) -%}
   {% set qmax = ([1] + vat_periods|map(attribute='out')|list + vat_periods|map(attribute='in')|list)|max %}

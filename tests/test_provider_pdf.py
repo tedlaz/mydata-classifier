@@ -1,7 +1,9 @@
 """Παραστατικό παρόχου σε PDF με κάθε τρόπο εμφάνισης (python -m tests.test_provider_pdf)."""
+import io
 import os
 import tempfile
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 os.environ["MYDATA_DATA_DIR"] = tempfile.mkdtemp()
@@ -90,4 +92,26 @@ assert f'<script nonce="{nonce}">' in html and "<script>evil()" in html, "το s
 assert '<link crossorigin="anonymous" rel="stylesheet"' in html, "αλλιώς ο Impact αρνείται τα CSS"
 assert "sandbox" in csp and "allow-same-origin" not in csp and "unsafe-inline" not in csp
 assert "only-invoice" in c.get("/document/4/pdf").get_data(as_text=True), "eskap: η σελίδα εκτύπωσης, όχι η σελίδα γύρω της"
+
+# Μαζικά: φάκελος (ίδιος υπολογιστής) ή ZIP, με ονόματα «ημερομηνία επωνυμία ΑΦΜ σειρά-αριθμός».
+db.upsert_supplier("111", 'Α/Φοι "Τεστ": ΟΕ')
+for mark, typ in (("5", "1.1"), ("6", "5.1")):
+    db.upsert_document(cid, "expense", {
+        "mark": mark, "issue_date": "2026-01-10", "issuer_vat": "111", "invoice_type": typ, "series": "Δ/Α", "aa": "7", "lines": [],
+        "raw_xml": f"<invoice><downloadingInvoiceUrl>{base}/direct/{ID}</downloadingInvoiceUrl></invoice>"}, "confirmed")
+want = {"2026-01-10 Α-Φοι -Τεστ-- ΟΕ 111 Δ-Α-7.pdf", "2026-01-10 Α-Φοι -Τεστ-- ΟΕ 111 Δ-Α-7 6.pdf"}
+folder = os.path.join(tempfile.mkdtemp(), "νέος")
+r = c.post("/documents/pdf", data={"marks": ["5", "6", "2"], "to": "folder", "folder": f'"{folder}"'})
+assert r.status_code == 302 and set(os.listdir(folder)) == want, os.listdir(folder)
+page = c.get("/invoices?view=confirmed").get_data(as_text=True)
+assert "Αποθηκεύτηκαν 2 PDF" in page and "Δεν κατέβηκαν 1" in page and 'name="marks"' in page and 'name="folder"' in page
+r = c.post("/documents/pdf", data={"marks": ["5", "6", "2"], "to": "zip"})
+z = zipfile.ZipFile(io.BytesIO(r.data))
+assert set(z.namelist()) == want | {"ΔΕΝ ΚΑΤΕΒΗΚΑΝ.txt"} and r.headers["X-Missing"] == "1", z.namelist()
+assert c.post("/documents/pdf", data={"marks": ["2"], "to": "zip"}).status_code == 422
+c.post("/documents/pdf", data={"marks": ["5"], "to": "folder", "folder": "relative"})
+assert not os.path.exists("relative"), "μόνο πλήρης διαδρομή"
+far = {"REMOTE_ADDR": "192.168.1.50"}
+assert c.post("/documents/pdf", data={"marks": ["5"], "to": "folder", "folder": folder}, environ_base=far).status_code == 403
+assert 'name="folder"' not in c.get("/invoices?view=confirmed", environ_base=far).get_data(as_text=True)
 print("ok")
